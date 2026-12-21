@@ -28,7 +28,7 @@ vidéo ──► visage (MediaPipe Face Landmarker / Haar) ──► ROI front +
 │   ├── video.py                      # visage, ROI, dégradations simulées, extraction RGB (CLI)
 │   └── methodes.py                   # filtre, VERT / CHROM / POS, BPM par FFT, SNR
 ├── demo/
-│   └── demo_webcam.py                # démo live webcam (squelette à compléter)
+│   └── demo_webcam.py                # démo en direct : BPM depuis la webcam + verdict du classifieur
 ├── tests/                            # tests sur signal synthétique (pytest)
 ├── data/                             # dataset UBFC (non versionné, voir data/README.md)
 ├── resultats/                        # CSV et figures générés (seules les figures retenues sont versionnées)
@@ -59,6 +59,32 @@ python -m rppg.video extraire data/DATASET_2/subject1/vid.avi subject1.npz \
 
 > ⚠️ OpenCV 5.x plante sur les `vid.avi` brutes d'UBFC : garder **une seule** version,
 > `opencv-contrib-python` 4.12.
+
+## Démo en direct (webcam)
+
+Colab n'a pas d'accès continu à la webcam : la démo se lance **sur le PC**, dans le même environnement
+que ci-dessus (`opencv-contrib-python` 4.12 *non headless*, pour l'affichage).
+
+1. Exécuter le notebook sur Colab jusqu'à la section 10 bis, puis télécharger
+   `/content/rppg/resultats/classifieur_fiabilite.joblib` (panneau Fichiers à gauche, clic droit → Télécharger)
+   et le placer dans `resultats/` du dépôt.
+2. Lancer :
+
+```bash
+python demo/demo_webcam.py                        # webcam 0, méthode POS
+python demo/demo_webcam.py --source 1             # autre webcam
+python demo/demo_webcam.py --csv mesures.csv      # garde chaque estimation (pour le rapport)
+python demo/demo_webcam.py --source video.mp4     # rejoue une vidéo enregistrée
+```
+
+Le modèle MediaPipe (`face_landmarker.task`, 4 Mo) est téléchargé au premier lancement. Après 10 s
+d'immobilité, le BPM s'affiche et se met à jour chaque seconde : en **vert** si le classifieur juge la
+mesure fiable, en **rouge** sinon (sans le fichier `.joblib`, une règle simple SNR + accord des méthodes
+est utilisée). Touche `m` : changer de méthode (VERT / CHROM / POS), `q` : quitter.
+Le temps de chaque image est mesuré (horloge réelle), car la fréquence d'une webcam varie avec la lumière.
+
+Conseils : visage bien éclairé de face, sans contre-jour ni néon, ne pas bouger ni parler.
+
 
 ## Premiers résultats (8 sujets, MAE en BPM)
 

@@ -114,11 +114,13 @@ def extraire_rgb(chemin_avi, conditions, max_sec=None, moteur="mediapipe", model
     detecteurs = {c: creer_detecteur(moteur, modele) for c in conditions}   # un détecteur par condition
     rgb = {c: {r: [] for r in NOMS_ROI} for c in conditions}
     npix = {c: {r: [] for r in NOMS_ROI} for c in conditions}
+    temps = []   # horodatage réel de chaque image (s), lu dans le conteneur vidéo
     k = 0
     while True:
         ok, bgr = cap.read()
         if not ok or (n_max and k >= n_max):
             break
+        temps.append(cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
         img = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         h, w = img.shape[:2]
         for c in conditions:
@@ -142,6 +144,7 @@ def extraire_rgb(chemin_avi, conditions, max_sec=None, moteur="mediapipe", model
     for c in conditions:
         sortie[c] = {r: np.array(rgb[c][r], dtype=float) for r in NOMS_ROI}
         sortie[c].update({f"npix_{r}": np.array(npix[c][r]) for r in NOMS_ROI})
+        sortie[c]["t"] = np.array(temps, dtype=float)
     return sortie, fps
 
 
