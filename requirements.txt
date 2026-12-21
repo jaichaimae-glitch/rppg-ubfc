@@ -1,0 +1,11 @@
+# Une seule version d'OpenCV, en 4.12 : la 5.x plante (segfault) sur les vid.avi brutes d'UBFC
+opencv-contrib-python>=4.12,<4.13
+mediapipe
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+joblib
+gdown
+pytest

@@ -1,0 +1,97 @@
+# Estimation du rythme cardiaque sans contact par vidéo (rPPG)
+
+Projet du module **Traitement vidéo** (Master IT, S3), sous la direction de **Pr Soufiana Mekouar**.
+
+On mesure le pouls à partir d'une simple vidéo du visage : à chaque battement, la couleur de la peau
+varie très légèrement (surtout dans le canal vert). On extrait ce signal, on le filtre, puis on estime
+le BPM et on le compare à un oxymètre de pouls, en conditions normales puis dégradées (lumière, mouvement).
+
+**Groupe :** JAI Chaimae, Bouadou Hasnaa, Matal El Mahdi
+**Données :** [UBFC-rPPG](data/README.md) DATASET_2 (sous-échantillon de 8 sujets)
+
+## Chaîne de traitement
+
+```
+vidéo ──► visage (MediaPipe Face Landmarker / Haar) ──► ROI front + joues ──► RGB moyen
+      ──► passe-bande 0,7–4 Hz ──► VERT / CHROM / POS ──► FFT ──► BPM + SNR
+      ──► évaluation vs oxymètre (MAE, RMSE, Pearson) ──► classifieur de fiabilité
+```
+
+## Structure du dépôt
+
+```
+.
+├── notebooks/
+│   └── rPPG_UBFC_JAI_Chaimae.ipynb   # notebook commenté (livrable), prévu pour Google Colab
+├── src/rppg/                         # code réutilisable extrait du notebook
+│   ├── donnees.py                    # sujets UBFC, vérité terrain, infos vidéo
+│   ├── video.py                      # visage, ROI, dégradations simulées, extraction RGB (CLI)
+│   └── methodes.py                   # filtre, VERT / CHROM / POS, BPM par FFT, SNR
+├── demo/
+│   └── demo_webcam.py                # démo live webcam (squelette à compléter)
+├── tests/                            # tests sur signal synthétique (pytest)
+├── data/                             # dataset UBFC (non versionné, voir data/README.md)
+├── resultats/                        # CSV et figures générés (seules les figures retenues sont versionnées)
+├── rapport/                          # rapport + présentation LaTeX (Overleaf / pdflatex)
+│   ├── rapport.tex  presentation.tex  commun.tex
+│   └── figures/
+└── docs/                             # architecture, présentation au groupe, sujets du module
+```
+
+## Démarrage rapide
+
+**Google Colab (recommandé)** : ouvrir `notebooks/rPPG_UBFC_JAI_Chaimae.ipynb`, régler `DATA_DIR`
+(section 3), puis *Exécution → Tout exécuter*. La première cellule installe OpenCV 4.12 + MediaPipe
+et redémarre la session une fois.
+
+**En local :**
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+pytest                                   # vérifie les méthodes sur un signal synthétique
+
+# extraction RGB d'une vidéo en ligne de commande
+python -m rppg.video extraire data/DATASET_2/subject1/vid.avi subject1.npz \
+       --conditions original,mouvement --moteur haar
+```
+
+> ⚠️ OpenCV 5.x plante sur les `vid.avi` brutes d'UBFC : garder **une seule** version,
+> `opencv-contrib-python` 4.12.
+
+## Premiers résultats (8 sujets, MAE en BPM)
+
+| Condition          | VERT | CHROM | POS  |
+|--------------------|-----:|------:|-----:|
+| Originale          | 10,2 | 1,80  | 1,69 |
+| Faible lumière     |  –   |  –    | 7,37 |
+| Variation lumière  | 50,6 | 38,3  | 1,68 |
+| Mouvement          | 29,9 | 1,76  | 1,78 |
+
+Classifieur de fiabilité (fiable = erreur < 5 BPM, validation par sujet laissé de côté) :
+AUC 0,86 avec le SNR seul, 0,96 en régression logistique et forêt aléatoire. Garder les fenêtres
+jugées fiables fait passer la MAE globale de 13,9 à 2,55 BPM (71,5 % des fenêtres conservées).
+
+## Répartition du travail
+
+| Rôle | Périmètre | Dossiers |
+|---|---|---|
+| **Membre 1** | vidéo : visage, ROI, suivi, signal RGB ; coordination du notebook | `src/rppg/video.py`, `notebooks/` |
+| **Membre 2** | données UBFC, dégradations, rPPG-Toolbox, évaluation | `src/rppg/donnees.py`, `data/`, `resultats/` |
+| **Membre 3** | signal : VERT / CHROM / POS / BPM, classifieur de fiabilité, démo live | `src/rppg/methodes.py`, `demo/` |
+| **Tous** | rapport et présentation | `rapport/` |
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour la façon de travailler à trois sur le dépôt.
+
+## Échéances
+
+- Rapport + notebook : **06 janvier 2027**
+- Présentation : date à confirmer
+
+## Références
+
+- G. de Haan, V. Jeanne, *Robust pulse rate from chrominance-based rPPG*, IEEE TBME, 2013 (CHROM)
+- W. Wang et al., *Algorithmic principles of remote PPG*, IEEE TBME, 2017 (POS)
+- S. Bobbia et al., *Unsupervised skin tissue segmentation for remote photoplethysmography*, PRL, 2019 (UBFC-rPPG)
+- X. Liu et al., *rPPG-Toolbox: Deep Remote PPG Toolbox*, NeurIPS 2023

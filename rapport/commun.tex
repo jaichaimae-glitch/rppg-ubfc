@@ -1,0 +1,75 @@
+% ------------------------------------------------------------------
+% commun.tex : macros et données partagées par le rapport et la présentation
+% ------------------------------------------------------------------
+
+% Figure exportée du notebook : affichée si le fichier PNG est présent
+% dans figures/, sinon un cadre indique quel fichier enregistrer.
+% #1 = nom du fichier, #2 = largeur, #3 = description courte
+\newcommand{\figextern}[3]{%
+  \IfFileExists{figures/#1}{%
+    \includegraphics[width=#2]{figures/#1}%
+  }{%
+    \fbox{\parbox[c][0.3\linewidth][c]{\dimexpr#2-2\fboxsep-2\fboxrule}{\centering\small
+      \textbf{Figure à exporter du notebook}\\[2pt]
+      \texttt{figures/\detokenize{#1}}\\[2pt]
+      \emph{#3}}}%
+  }%
+}
+
+% Schéma de la chaîne de traitement (utilisé dans les deux documents)
+\newcommand{\schemachaine}{%
+\begin{tikzpicture}[
+  node distance=4mm and 4mm,
+  etape/.style={draw=bleu, very thick, rounded corners=3pt, fill=bleu!8,
+                align=center, minimum height=12mm, text width=22mm, font=\footnotesize},
+  donnee/.style={draw=gris, thick, rounded corners=3pt, fill=gris!10,
+                 align=center, minimum height=12mm, text width=20mm, font=\footnotesize},
+  fleche/.style={-{Stealth[length=2.2mm]}, thick, bleu!70!black}]
+  \node[donnee] (video) {Vidéo\\ 30 i/s\\ 640$\times$480};
+  \node[etape, right=of video] (degr) {Dégradation\\ simulée\\ (option)};
+  \node[etape, right=of degr] (visage) {Visage\\ 478 points\\ MediaPipe};
+  \node[etape, right=of visage] (roi) {ROI front\\ + 2 joues\\ moyenne RGB};
+  \node[etape, below=9mm of roi] (filtre) {Normalisation\\ + passe-bande\\ 0,7--4 Hz};
+  \node[etape, left=of filtre] (meth) {Signal rPPG\\ VERT / CHROM\\ / POS};
+  \node[etape, left=of meth] (fft) {FFT (Hann)\\ fenêtre 10 s\\ BPM + SNR};
+  \node[etape, left=of fft, fill=orange!12, draw=orange!80!black] (clf) {Classifieur\\ de fiabilité};
+  \node[donnee, below=6mm of fft, xshift=6mm] (ref) {Oxymètre\\ (vérité\\ terrain)};
+  \node[etape, left=of ref, fill=vert!12, draw=vert!70!black] (eval) {MAE, RMSE,\\ r, \% $<$ 5 BPM};
+  \draw[fleche] (video) -- (degr);
+  \draw[fleche] (degr) -- (visage);
+  \draw[fleche] (visage) -- (roi);
+  \draw[fleche] (roi) -- (filtre);
+  \draw[fleche] (filtre) -- (meth);
+  \draw[fleche] (meth) -- (fft);
+  \draw[fleche] (fft) -- (clf);
+  \draw[fleche] (fft.south west) ++(3mm,0) |- (eval.east);
+  \draw[fleche] (ref) -- (eval);
+\end{tikzpicture}}
+
+% Histogramme groupé de la MAE par condition (résultats du run Colab, 8 sujets)
+\newcommand{\graphemae}[2]{% #1 largeur, #2 hauteur
+\begin{tikzpicture}
+\begin{axis}[
+  width=#1, height=#2,
+  ybar, bar width=7pt,
+  ymin=0, ymax=58,
+  ylabel={MAE (BPM)},
+  symbolic x coords={orig,faible,var,mvt},
+  xtick=data, xticklabels={Original,Faible lumière,Variation de lumière,Mouvement}, xticklabel style={font=\footnotesize, align=center, text width=18mm},
+  yticklabel style={font=\footnotesize},
+  ylabel style={font=\footnotesize},
+  enlarge x limits=0.15,
+  legend style={at={(0.02,0.98)}, anchor=north west, font=\footnotesize, legend columns=3},
+  nodes near coords, every node near coord/.append style={font=\tiny, rotate=90, anchor=west},
+  nodes near coords style={/pgf/number format/.cd, fixed, precision=1, use comma},
+  ymajorgrids, grid style={gris!30},
+]
+\addplot[fill=vert!70, draw=vert!70!black] coordinates
+  {(orig,10.16) (faible,11.7) (var,50.6) (mvt,29.9)};
+\addplot[fill=orange!70, draw=orange!80!black] coordinates
+  {(orig,1.80) (faible,9.8) (var,38.3) (mvt,1.76)};
+\addplot[fill=bleu!70, draw=bleu!80!black] coordinates
+  {(orig,1.69) (faible,7.37) (var,1.68) (mvt,1.78)};
+\legend{VERT, CHROM, POS}
+\end{axis}
+\end{tikzpicture}}

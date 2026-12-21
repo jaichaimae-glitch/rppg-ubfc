@@ -1,0 +1,444 @@
+% ==================================================================
+% Présentation (Beamer) — Estimation du rythme cardiaque par rPPG
+% Compilation : pdflatex presentation.tex (deux fois)
+% ==================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{siunitx}
+\sisetup{locale=FR}
+
+\definecolor{bleu}{RGB}{31,78,140}
+\definecolor{vert}{RGB}{46,139,87}
+\definecolor{orange}{RGB}{230,126,34}
+\definecolor{gris}{RGB}{110,110,110}
+
+\usetheme{default}
+\usecolortheme[named=bleu]{structure}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{series=\bfseries, size=\large}
+\setbeamercolor{frametitle}{fg=white, bg=bleu}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth, ht=2.6ex, dp=1.2ex, leftskip=1em]{frametitle}
+    \insertframetitle
+  \end{beamercolorbox}}
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox{\begin{beamercolorbox}[wd=\paperwidth, ht=2.4ex, dp=1ex]{}
+    \hspace{1em}\color{gris}\tiny JAI Chaimae, Bouadou Hasnaa, Matal El Mahdi
+    \hfill rPPG sur UBFC \hfill \insertframenumber/\inserttotalframenumber\hspace{1em}
+  \end{beamercolorbox}}}
+
+\input{commun.tex}
+
+\newcommand{\gros}[2]{{\color{#1}\bfseries\Large #2}}
+
+\title{Estimation du rythme cardiaque sans contact par vidéo (rPPG)}
+\subtitle{VERT, CHROM et POS sur UBFC-rPPG : précision, robustesse et fiabilité}
+\author{JAI Chaimae \and Bouadou Hasnaa \and Matal El Mahdi}
+\institute{Traitement vidéo et vision par ordinateur\\ Encadrante : Pr Soufiana Mekouar}
+\date{Master IT, S3, 2026--2027}
+
+\begin{document}
+
+% ------------------------------------------------------------------
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Plan}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{enumerate}
+        \item Contexte et objectifs
+        \item Principe de la rPPG
+        \item Données et méthodologie
+        \item Résultats
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{enumerate}\setcounter{enumi}{4}
+        \item Robustesse aux dégradations
+        \item Classifieur de fiabilité
+        \item Discussion et limites
+        \item Conclusion et perspectives
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Contexte et objectifs}
+% ==================================================================
+\begin{frame}{Contexte : mesurer le pouls avec une caméra}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \begin{itemize}
+        \item Mesure classique : capteur \textbf{en contact} (ECG, oxymètre au doigt).
+        \item Limites : inconfort, peau fragile, suivi prolongé, télémédecine.
+        \item \textbf{rPPG} : à chaque battement, le sang modifie très légèrement la
+              couleur de la peau (surtout dans le \textcolor{vert}{\textbf{vert}}).
+        \item Variation de quelques \textbf{dixièmes de \%} de l'intensité : invisible à l'œil,
+              mais mesurable par traitement du signal.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{tikzpicture}[scale=0.9]
+        \draw[thick, fill=orange!8] (0,0) ellipse (1.3 and 1.7);
+        \draw[red!80!black, very thick, fill=red!15] (-0.6,0.75) -- (-0.3,1.3) -- (0.3,1.3) -- (0.6,0.75) -- cycle;
+        \draw[vert!70!black, very thick, fill=vert!20] (-1.05,0) -- (-0.5,-0.05) -- (-0.45,-0.45) -- (-0.95,-0.6) -- cycle;
+        \draw[bleu, very thick, fill=bleu!20] (1.05,0) -- (0.5,-0.05) -- (0.45,-0.45) -- (0.95,-0.6) -- cycle;
+        \draw[-{Stealth}, thick] (1.6,0) -- (2.2,0);
+        \draw[vert!60!black, thick, domain=0:2.4, samples=80, smooth]
+          plot (\x+2.4, {0.35*sin(deg(2*pi*1.25*\x)) + 0.12*sin(deg(4*pi*1.25*\x))});
+        \node[font=\scriptsize, align=center] at (3.6,-0.9) {signal de pouls\\ $\approx$ 1 à 2 Hz};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Problématique, objectifs et hypothèses}
+  \begin{block}{Problématique}
+    Comment extraire de façon fiable le rythme cardiaque d'une vidéo du visage, et
+    comment cette estimation résiste-t-elle à la lumière et au mouvement ?
+  \end{block}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Objectifs}
+      \begin{enumerate}\small
+        \item Chaîne complète : visage, ROI, signal RGB
+        \item Comparer VERT, CHROM et POS
+        \item Évaluer face à l'oxymètre (MAE, RMSE, $r$)
+        \item Tester la robustesse (dégradations simulées)
+        \item Prédire la fiabilité d'une mesure
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Hypothèses}
+      \begin{description}\small
+        \item[H1] CHROM et POS $>$ VERT
+        \item[H2] Lumière et mouvement : VERT s'effondre, CHROM/POS résistent ;
+                  faible lumière : tous dégradés
+        \item[H3] Des indicateurs vidéo prédisent la fiabilité
+      \end{description}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Principe de la rPPG}
+% ==================================================================
+\begin{frame}{Modèle de réflexion de la peau et trois méthodes}
+  \small
+  Après normalisation temporelle de chaque canal (Wang \emph{et al.}, 2017) :
+  \[
+    \mathbf{C}_n(t) \approx \underbrace{\mathbf{1}\,(1+i(t))}_{\text{intensité (lumière, ombre)}}
+    + \underbrace{\mathbf{u}_p\,p(t)}_{\text{pouls}} + \underbrace{\mathbf{u}_s\,s(t)}_{\text{reflets}}
+    + \text{bruit},
+    \qquad \mathbf{1} = (1,1,1)^\top
+  \]
+  \vspace{-2mm}
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \begin{block}{VERT (2008)}
+        Canal G normalisé.\\
+        Simple, mais garde \textbf{toutes} les variations d'intensité.
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{CHROM (2013)}
+        $X = 3R_n - 2G_n$\\
+        $Y = 1{,}5R_n + G_n - 1{,}5B_n$\\
+        $S = X - \alpha Y$, $\alpha = \sigma_X/\sigma_Y$
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{POS (2017)}
+        $\mathbf{P} = \begin{pmatrix} 0 & 1 & -1\\ -2 & 1 & 1\end{pmatrix}$\\[2pt]
+        $h = S_1 + \frac{\sigma_1}{\sigma_2} S_2$\\
+        $\mathbf{P}\,\mathbf{1} = \mathbf{0}$ : intensité éliminée
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Données et méthodologie}
+% ==================================================================
+\begin{frame}{Données : UBFC-rPPG (DATASET\_2)}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item 42 sujets, vidéos d'environ \SI{1}{min}, \SI{30}{images/s},
+              640$\times$480, \textbf{non compressées} (\SI{1,4}{Go})
+        \item Vérité terrain : oxymètre au doigt (signal PPG + BPM)
+        \item \textbf{Sous-échantillon} : 8 sujets (1, 3, 4, 5, 8, 9, 10, 11)
+        \item Lecture directe depuis Google Drive dans Colab
+        \item Nettoyage : BPM de référence hors \SIrange{40}{180}{BPM} exclu
+              (\textbf{sujet 11} : 10 fenêtres à \SI{1}{BPM} écartées)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \figextern{roi_illustration.png}{0.9\linewidth}{ROI sur la première image}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Chaîne de traitement}
+  \centering
+  \scalebox{0.92}{\schemachaine}
+  \vspace{2mm}
+  \begin{itemize}\small
+    \item \textbf{MediaPipe Face Landmarker} : 478 points, mode vidéo (suivi) ; ROI = front + 2 joues
+    \item Filtre de Butterworth ordre 3, \SIrange{0,7}{4}{Hz}, \texttt{filtfilt} (sans déphasage)
+    \item BPM = pic de la FFT sur fenêtres de \SI{10}{s} (pas de \SI{2}{s}) ; même calcul pour l'oxymètre
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Protocole : métriques et dégradations simulées}
+  \begin{columns}[T]
+    \begin{column}{0.4\textwidth}
+      \textbf{Métriques (par fenêtre)}
+      \begin{itemize}\small
+        \item MAE, RMSE (BPM)
+        \item Corrélation de Pearson $r$
+        \item \% de fenêtres avec erreur $<$ \SI{5}{BPM}
+        \item Bland-Altman
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \textbf{Dégradations (appliquées avant la détection)}\\[2pt]
+      \scriptsize
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Condition & Simulation \\
+        \midrule
+        Faible lumière & intensité $\times 0{,}3$ + bruit ($\sigma = 4$) \\
+        Variation lumière & gain \SI{0,2}{Hz} $\pm$\SI{25}{\%} + scintillement $\pm$\SI{3}{\%} \\
+        Mouvement & translation $\pm$\SI{15}{px}, rotation $\pm\ang{5}$, tremblement \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+  \vspace{3mm}
+  \centering
+  \figextern{conditions_apercu.png}{0.75\linewidth}{Aperçu des quatre conditions}
+\end{frame}
+
+% ==================================================================
+\section{Résultats}
+% ==================================================================
+\begin{frame}{Résultats en condition originale (8 sujets)}
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        Méthode & MAE (BPM) & $r$ \\
+        \midrule
+        VERT  & 10,16 & 0,04 \\
+        CHROM & 1,80  & 0,95 \\
+        \textbf{POS} & \textbf{1,69} & \textbf{0,96} \\
+        \bottomrule
+      \end{tabular}
+      \vspace{4mm}
+      \begin{itemize}\small
+        \item POS : \textbf{\SI{95}{\%}} des fenêtres à moins de \SI{5}{BPM}
+        \item Visage détecté sur \SI{100}{\%} des images
+        \item VERT ne suit pas le pouls : petites variations naturelles de lumière et de
+              position
+        \item[$\Rightarrow$] \textbf{H1 confirmée}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      \figextern{evaluation_original.png}{\linewidth}{BPM estimé vs référence + Bland-Altman}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Robustesse}
+% ==================================================================
+\begin{frame}{Robustesse aux dégradations (MAE en BPM)}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \centering
+      \graphemae{\linewidth}{6.2cm}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Variation de lumière} : POS intact (1,68), CHROM (38,3) et VERT (50,6)
+              échouent
+        \item \textbf{Mouvement} : CHROM et POS $\approx$ 1,8 ; VERT 29,9
+        \item \textbf{Faible lumière} : tous dégradés, POS le moins (7,37)
+        \item Moyenne : POS 3,1 ; CHROM 12,9 ; VERT 25,6
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Pourquoi POS résiste et pas CHROM ?}
+  \begin{itemize}
+    \item Le scintillement multiplie les trois canaux \textbf{de la même façon} : il agit selon
+          $\mathbf{1} = (1,1,1)$.
+    \item \textbf{POS} : chaque ligne de $\mathbf{P}$ a une somme nulle $\Rightarrow$
+          $S_1 = G_n - B_n$ et $S_2 = G_n + B_n - 2R_n$ \textbf{ignorent} le gain,
+          quel que soit le poids.
+    \item \textbf{CHROM} : $X$ et $Y$ contiennent chacun le gain (somme des coefficients = 1) ;
+          il ne s'annule dans $X - \alpha Y$ que si $\alpha = 1$ \textbf{exactement}.
+    \item \textbf{Faible lumière} : ce n'est plus une perturbation à éliminer, c'est le pouls
+          lui-même qui baisse (signal $\times 0{,}3$, bruit inchangé, quantification 8 bits).
+  \end{itemize}
+  \vspace{2mm}
+  \begin{alertblock}{H2 confirmée, avec une nuance}
+    CHROM résiste au mouvement mais pas au scintillement ; POS résiste aux deux.
+  \end{alertblock}
+\end{frame}
+
+% ==================================================================
+\section{Classifieur de fiabilité}
+% ==================================================================
+\begin{frame}{Classifieur de fiabilité : la mesure est-elle fiable ?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{Cible} : fenêtre fiable si erreur $<$ \SI{5}{BPM}
+      (\SI{70,9}{\%} des fenêtres)\\[3pt]
+      \textbf{Indicateurs calculés sur la vidéo seule}
+      \begin{itemize}\footnotesize
+        \item SNR et netteté du pic du spectre
+        \item accord entre les 3 méthodes
+        \item stabilité du BPM d'une fenêtre à l'autre
+        \item niveau et variation de la lumière, visage perdu
+      \end{itemize}
+      \textbf{Validation} : un sujet laissé de côté (8 plis)
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering\small
+      \begin{tabular}{@{}lc@{}}
+        \toprule
+        Modèle & AUC \\
+        \midrule
+        SNR seul & 0,86 \\
+        Régression logistique & 0,96 \\
+        \textbf{Forêt aléatoire} & \textbf{0,96} \\
+        \bottomrule
+      \end{tabular}\\[3pt]
+      {\footnotesize Forêt aléatoire : exactitude équilibrée 0,88}\\[3pt]
+      {\footnotesize Indicateur n°1 : \textbf{accord entre méthodes}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Utilité : écarter les mesures douteuses}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=\linewidth, height=5.5cm, ybar, bar width=16pt,
+          ymin=0, ymax=16.5, ylabel={MAE (BPM)},
+          symbolic x coords={tout,vert}, xtick=data,
+          xticklabels={Toutes les fenêtres,{VERT en faible lumière}},
+          xticklabel style={font=\footnotesize, align=center, text width=2.4cm},
+          enlarge x limits=0.5,
+          nodes near coords, nodes near coords style={font=\footnotesize,
+            /pgf/number format/.cd, fixed, precision=2, use comma},
+          legend style={at={(0.5,1.03)}, anchor=south, font=\footnotesize, legend columns=2}]
+          \addplot[fill=gris!50, draw=gris] coordinates {(tout,13.9) (vert,11.7)};
+          \addplot[fill=bleu!70, draw=bleu] coordinates {(tout,2.55) (vert,2.2)};
+          \legend{avant, fenêtres gardées}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item On garde les fenêtres avec probabilité « fiable » $\geq 0{,}5$
+        \item MAE globale : \gros{gris}{13,9} $\rightarrow$ \gros{bleu}{2,55} BPM
+        \item \SI{71,5}{\%} des fenêtres conservées
+        \item Le système \textbf{signale lui-même} ses mesures douteuses
+        \item[$\Rightarrow$] \textbf{H3 confirmée}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Discussion}
+% ==================================================================
+\begin{frame}{Discussion : littérature et limites}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \textbf{Comparaison}
+      \begin{itemize}\small
+        \item rPPG-Toolbox (NeurIPS 2023), UBFC, 42 sujets : CHROM et POS $\approx$
+              \SI{4}{BPM}, VERT $\approx$ \SI{20}{BPM}
+        \item Même hiérarchie que nos résultats
+        \item Nos MAE plus faibles : 8 sujets, protocole différent
+              $\Rightarrow$ comparaison prudente
+      \end{itemize}
+      \textbf{Difficulté technique}
+      \begin{itemize}\small
+        \item Colab plantait : 3 versions d'OpenCV mélangées, la 5.1 plante sur les
+              vidéos brutes
+        \item Solution : une seule version, OpenCV 4.12
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{Limites}
+      \begin{itemize}\small
+        \item 8 sujets sur 42, diversité limitée
+        \item Dégradations \textbf{simulées} (pas de vraie nuit, pas de mouvement 3D)
+        \item Oxymètre au doigt : décalage temporel, artefacts (sujet 11)
+        \item Fenêtre fixe de \SI{10}{s}
+        \item Classifieur testé sur les mêmes types de dégradations
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Conclusion}
+% ==================================================================
+\begin{frame}{Conclusion et perspectives}
+  \begin{block}{À retenir}
+    \begin{itemize}
+      \item Chaîne complète de rPPG : visage $\rightarrow$ ROI $\rightarrow$ signal $\rightarrow$ BPM
+      \item \textbf{POS} : MAE \SI{1,69}{BPM}, $r = 0{,}96$, robuste à la lumière et au mouvement
+      \item La faible lumière reste la limite principale
+      \item Le classifieur divise l'erreur par plus de 5 en écartant les mesures douteuses
+    \end{itemize}
+  \end{block}
+  \textbf{Perspectives}
+  \begin{itemize}\small
+    \item Démonstration en direct sur webcam (POS + indicateur de fiabilité)
+    \item Évaluation sur les 42 sujets puis sur d'autres jeux (PURE, MMPD)
+    \item Vidéos réelles en faible lumière et en mouvement, avec oxymètre
+    \item Comparaison avec une méthode d'apprentissage profond (PhysNet)
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge\color{bleu}\bfseries Merci de votre attention}\\[6mm]
+  {\large Questions ?}\\[10mm]
+  {\small JAI Chaimae, Bouadou Hasnaa, Matal El Mahdi}\\
+  {\small Notebook : \texttt{rPPG\_UBFC\_JAI\_Chaimae.ipynb}}
+  \vfill
+\end{frame}
+
+\end{document}

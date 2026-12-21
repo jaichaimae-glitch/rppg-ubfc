@@ -1,0 +1,1027 @@
+% ==================================================================
+% Rapport de projet — Traitement vidéo et vision par ordinateur
+% Estimation du rythme cardiaque sans contact par vidéo (rPPG)
+% Compilation : pdflatex rapport.tex (deux fois, pour la table des matières)
+% ==================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,array,tabularx}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{siunitx}
+\sisetup{locale=FR, group-minimum-digits=4}
+\usepackage{csquotes}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bleu}{RGB}{31,78,140}
+\definecolor{vert}{RGB}{46,139,87}
+\definecolor{orange}{RGB}{230,126,34}
+\definecolor{gris}{RGB}{110,110,110}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fullflexible, breaklines=true,
+        frame=single, rulecolor=\color{gris!50}, backgroundcolor=\color{gris!5},
+        literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gris} Estimation du rythme cardiaque par rPPG}
+\fancyhead[R]{\small\color{gris} Traitement vidéo et vision par ordinateur}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\input{commun.tex}
+
+\begin{document}
+
+% ------------------------------------------------------------------
+% Page de garde
+% ------------------------------------------------------------------
+\begin{titlepage}
+\centering
+{\large Master IT, semestre 3}\\[2pt]
+{\large Module : Traitement vidéo et vision par ordinateur}\\[3cm]
+
+{\color{bleu}\rule{\linewidth}{1.2pt}}\\[0.5cm]
+{\LARGE\bfseries Estimation du rythme cardiaque sans contact\\[4pt]
+par photopléthysmographie vidéo (rPPG)}\\[0.4cm]
+{\large Comparaison des méthodes VERT, CHROM et POS sur UBFC-rPPG,\\
+robustesse à la lumière et au mouvement, et classifieur de fiabilité}\\[0.3cm]
+{\color{bleu}\rule{\linewidth}{1.2pt}}\\[2.5cm]
+
+\begin{minipage}[t]{0.48\linewidth}
+\raggedright
+\textbf{Réalisé par :}\\
+JAI Chaimae\\[8pt]
+\textbf{Groupe :}\\
+JAI Chaimae\\
+Bouadou Hasnaa\\
+Matal El Mahdi
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\raggedleft
+\textbf{Encadrante :}\\
+Pr Soufiana Mekouar\\[8pt]
+\textbf{Données :}\\
+UBFC-rPPG, DATASET\_2\\
+(sous-échantillon de 8 sujets)
+\end{minipage}
+
+\vfill
+{\large Année universitaire 2026--2027}\\[4pt]
+{\small Rendu : 6 janvier 2027}
+\end{titlepage}
+
+% ------------------------------------------------------------------
+% Résumé
+% ------------------------------------------------------------------
+\begin{abstract}
+\noindent La photopléthysmographie à distance (rPPG) permet de mesurer le pouls à partir
+d'une simple vidéo du visage, en exploitant les infimes variations de couleur de la peau
+dues à l'afflux sanguin. Ce projet met en place une chaîne complète de traitement vidéo :
+détection du visage et de 478 points caractéristiques (MediaPipe Face Landmarker), choix de
+trois régions d'intérêt (front et joues), extraction du signal RGB moyen, filtrage passe-bande,
+puis comparaison de trois méthodes de reconstruction du signal de pouls : le canal vert,
+CHROM et POS. La fréquence cardiaque est estimée par FFT sur des fenêtres glissantes de
+\SI{10}{\second} et comparée à celle d'un oxymètre de pouls sur un sous-échantillon de huit
+sujets du jeu de données UBFC-rPPG. En condition originale, POS obtient une erreur absolue
+moyenne (MAE) de \SI{1,69}{BPM} (corrélation $r = 0{,}96$), CHROM \SI{1,80}{BPM} et le canal
+vert \SI{10,16}{BPM}. Nous étudions ensuite la robustesse à trois dégradations simulées
+(faible lumière, variation de lumière, mouvement) : POS reste précis sous variation de
+lumière et mouvement (MAE $\approx$ \SI{1,7}{BPM}), alors que le canal vert s'effondre ; la
+faible lumière dégrade les trois méthodes. Enfin, un classifieur de fiabilité, entraîné
+uniquement sur des indicateurs calculés à partir de la vidéo, prédit si une estimation est
+fiable (AUC $= 0{,}96$ en validation par sujet laissé de côté) ; ne conserver que les
+fenêtres jugées fiables fait passer la MAE globale de \SI{13,9}{} à \SI{2,55}{BPM}.
+
+\medskip
+\noindent\textbf{Mots-clés :} rPPG, fréquence cardiaque, traitement vidéo, MediaPipe,
+CHROM, POS, UBFC-rPPG, robustesse, estimation de fiabilité.
+\end{abstract}
+
+\begin{otherlanguage}{english}
+\renewcommand{\abstractname}{Abstract}
+\begin{abstract}
+\noindent Remote photoplethysmography (rPPG) estimates the pulse rate from a video of the
+face. We build a full pipeline (MediaPipe face landmarks, forehead and cheek regions of
+interest, band-pass filtering, FFT on 10-second windows) and compare the GREEN, CHROM and
+POS methods on eight subjects of UBFC-rPPG. POS reaches a mean absolute error of 1.69~BPM
+($r = 0.96$). Under simulated illumination changes and head motion, POS stays below
+2~BPM while GREEN fails; low light degrades all methods. A reliability classifier using
+video-only quality indicators reaches an AUC of 0.96 (leave-one-subject-out) and lowers the
+overall error from 13.9 to 2.55~BPM by discarding unreliable windows.
+\end{abstract}
+\end{otherlanguage}
+
+\newpage
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+% ==================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==================================================================
+
+\subsection{Contexte}
+
+La fréquence cardiaque est l'un des signes vitaux les plus utilisés en médecine, en sport
+et dans le suivi du bien-être. Sa mesure de référence repose sur des capteurs en contact :
+électrocardiogramme (ECG), ou photopléthysmographie (PPG) par un oxymètre placé au doigt.
+Ces capteurs sont précis, mais ils sont parfois inconfortables ou inadaptés : peau fragile
+des nouveau-nés ou des grands brûlés, suivi prolongé, télémédecine, conduite automobile,
+mesure à grande échelle sans équipement dédié.
+
+La \emph{photopléthysmographie à distance} (rPPG, \emph{remote photoplethysmography})
+propose de remplacer le capteur par une simple caméra. À chaque battement cardiaque,
+le volume de sang dans les capillaires de la peau augmente légèrement ; l'hémoglobine
+absorbant la lumière (surtout dans le vert), la couleur de la peau varie de façon
+périodique. Cette variation est invisible à l'œil nu (de l'ordre de quelques dixièmes de
+pour cent de l'intensité), mais elle peut être extraite par traitement du signal à partir
+d'une vidéo du visage filmée en lumière ambiante \cite{verkruysse2008}.
+
+Le sujet relève directement du traitement vidéo : il faut détecter et suivre le visage
+image par image, définir des régions d'intérêt (ROI) stables, extraire un signal temporel
+à partir des pixels, puis le séparer du bruit causé par l'éclairage et le mouvement.
+
+\subsection{Problématique}
+
+Le signal utile est extrêmement faible devant les autres sources de variation de couleur :
+changements d'éclairage, ombres, reflets spéculaires, mouvements de la tête, bruit du
+capteur et compression. La question centrale est donc :
+\begin{quote}
+\emph{Comment extraire de façon fiable la fréquence cardiaque d'une vidéo du visage, et dans
+quelle mesure cette estimation résiste-t-elle aux perturbations de lumière et de mouvement ?}
+\end{quote}
+Une seconde question en découle, essentielle pour un usage réel où aucun oxymètre n'est
+disponible : \emph{le système peut-il savoir lui-même quand sa mesure n'est pas fiable ?}
+
+\subsection{Objectifs}
+
+Les objectifs du projet sont les suivants :
+\begin{enumerate}[label=\textbf{O\arabic*.}]
+  \item Mettre en place une chaîne complète de rPPG sur le jeu de données public
+        UBFC-rPPG \cite{bobbia2019} : détection du visage, ROI, extraction du signal RGB.
+  \item Implémenter et comparer trois méthodes de reconstruction du signal de pouls :
+        canal vert \cite{verkruysse2008}, CHROM \cite{dehaan2013} et POS \cite{wang2017}.
+  \item Estimer la fréquence cardiaque (BPM) et l'évaluer face à la vérité terrain d'un
+        oxymètre de pouls avec des métriques standard (MAE, RMSE, corrélation de Pearson).
+  \item Étudier la robustesse des méthodes face à des dégradations simulées de lumière et
+        de mouvement.
+  \item Concevoir un classifieur qui prédit, sans vérité terrain, si une estimation est
+        fiable.
+\end{enumerate}
+
+\subsection{Hypothèses de travail}
+
+Nous formulons trois hypothèses, que la partie résultats vient tester :
+\begin{description}[font=\normalfont\bfseries]
+  \item[H1.] Les méthodes fondées sur la chrominance (CHROM, POS) sont plus précises que le
+             canal vert seul, car elles combinent les trois canaux pour éliminer les
+             variations communes d'intensité.
+  \item[H2.] Les variations de lumière et le mouvement dégradent fortement le canal vert, mais
+             beaucoup moins CHROM et POS ; la faible lumière, qui réduit le rapport
+             signal sur bruit lui-même, dégrade toutes les méthodes.
+  \item[H3.] Des indicateurs calculés sur la vidéo seule (qualité du spectre, cohérence entre
+             méthodes, stabilité temporelle) suffisent à prédire la fiabilité d'une
+             estimation.
+\end{description}
+
+\subsection{Organisation du rapport}
+
+La section~\ref{sec:etat} présente les fondements de la rPPG et les principales méthodes de
+la littérature. La section~\ref{sec:methodo} décrit les données et la méthodologie
+(chaîne de traitement, protocole d'évaluation, dégradations simulées, classifieur). La
+section~\ref{sec:resultats} présente et analyse les résultats. La
+section~\ref{sec:discussion} discute ces résultats, les compare à la littérature et en
+expose les limites. La section~\ref{sec:conclusion} conclut et propose des perspectives.
+Le notebook commenté \texttt{rPPG\_UBFC\_JAI\_Chaimae.ipynb} accompagne ce rapport et
+permet de reproduire toutes les expériences.
+
+% ==================================================================
+\section{Fondements théoriques et état de l'art}
+\label{sec:etat}
+% ==================================================================
+
+\subsection{Principe physiologique de la photopléthysmographie}
+
+La lumière qui atteint la peau est en partie réfléchie à sa surface (réflexion
+spéculaire, sans information physiologique) et en partie diffusée dans les tissus, où elle
+est absorbée par la mélanine et l'hémoglobine avant de ressortir (réflexion diffuse).
+À chaque systole, le volume sanguin des capillaires augmente, l'absorption augmente, et
+l'intensité diffusée diminue légèrement. Le spectre d'absorption de l'oxy-hémoglobine
+présente un maximum dans le vert (autour de \SI{540}{\nano\metre}-\SI{580}{\nano\metre}),
+ce qui explique que le canal vert d'une caméra RGB porte la plus forte composante
+pulsatile \cite{verkruysse2008}.
+
+La fréquence cardiaque d'un adulte au repos se situe typiquement entre 50 et
+\SI{100}{BPM}, et entre 40 et \SI{180}{BPM} si l'on inclut l'effort. On recherche donc le
+signal de pouls dans la bande \SIrange{0,7}{4}{\hertz} (soit \SIrange{42}{240}{BPM}).
+
+\subsection{Modèle de réflexion de la peau}
+
+Wang \emph{et al.} \cite{wang2017} ont formalisé les méthodes de rPPG à l'aide d'un modèle
+de réflexion dichromatique. Pour le pixel de peau moyen d'une ROI, la valeur du canal
+$k \in \{R, G, B\}$ à l'instant $t$ s'écrit :
+\begin{equation}
+  C_k(t) = I(t)\,\bigl(v_s(t) + v_d(t)\bigr) + v_n(t),
+  \label{eq:modele}
+\end{equation}
+où $I(t)$ est l'intensité de l'éclairage (qui varie avec la source lumineuse et avec la
+distance et l'orientation du visage), $v_s(t)$ la réflexion spéculaire, $v_d(t)$ la
+réflexion diffuse (qui contient le pouls) et $v_n(t)$ le bruit du capteur. La réflexion
+diffuse se décompose en une partie stationnaire, fixée par la couleur de la peau
+$\mathbf{u}_{\text{peau}}$, et une petite partie pulsatile $p(t)$, de direction
+$\mathbf{u}_p$ dans l'espace RGB. Après normalisation temporelle (division de chaque canal
+par sa moyenne sur une courte fenêtre), le modèle devient approximativement :
+\begin{equation}
+  \mathbf{C}_n(t) \approx \mathbf{1}\,\bigl(1 + i(t)\bigr) + \mathbf{u}_p\,p(t)
+        + \mathbf{u}_s\,s(t) + \text{bruit},
+  \label{eq:modele_norm}
+\end{equation}
+où $\mathbf{1} = (1,1,1)^\top$ porte les variations d'intensité $i(t)$, et $s(t)$ les
+variations spéculaires. Ce modèle éclaire la différence entre les méthodes : une
+variation d'éclairage blanc agit \emph{de la même façon sur les trois canaux}, selon la
+direction $\mathbf{1}$, alors que le pouls agit selon une direction propre $\mathbf{u}_p$.
+Toute combinaison linéaire des canaux orthogonale à $\mathbf{1}$ élimine donc les
+variations d'intensité.
+
+\subsection{Méthodes de reconstruction du signal de pouls}
+
+\paragraph{Canal vert.} Verkruysse \emph{et al.} \cite{verkruysse2008} ont montré que la
+moyenne du canal vert sur une zone du visage suffit à retrouver le pouls dans de bonnes
+conditions. La méthode est simple, mais elle ne distingue pas le pouls des variations
+d'intensité : tout changement de lumière ou d'ombre s'ajoute au signal.
+
+\paragraph{Méthodes par séparation aveugle de sources.} Poh \emph{et al.} \cite{poh2010}
+appliquent une analyse en composantes indépendantes (ICA) aux trois canaux pour isoler la
+composante périodique. Ces méthodes ne font pas d'hypothèse sur la couleur de la peau, mais
+le choix de la bonne composante est délicat et elles sont sensibles aux fenêtres courtes.
+
+\paragraph{CHROM.} De Haan et Jeanne \cite{dehaan2013} construisent deux signaux de
+chrominance à partir des canaux normalisés :
+\begin{equation}
+  X = 3R_n - 2G_n, \qquad Y = 1{,}5R_n + G_n - 1{,}5B_n,
+\end{equation}
+puis combinent leurs versions filtrées :
+\begin{equation}
+  S = X_f - \alpha\,Y_f, \qquad \alpha = \frac{\sigma(X_f)}{\sigma(Y_f)}.
+\end{equation}
+Les coefficients sont choisis pour annuler la composante spéculaire sous l'hypothèse
+d'une peau de teinte standard et d'un éclairage blanc.
+
+\paragraph{POS.} La méthode \emph{Plane-Orthogonal-to-Skin} \cite{wang2017} projette les
+canaux normalisés sur un plan orthogonal à la direction $\mathbf{1}$, à l'aide de la
+matrice
+\begin{equation}
+  \mathbf{P} = \begin{pmatrix} 0 & 1 & -1 \\ -2 & 1 & 1 \end{pmatrix},
+  \qquad
+  \begin{pmatrix} S_1 \\ S_2 \end{pmatrix} = \mathbf{P}\,\mathbf{C}_n,
+\end{equation}
+puis combine les deux projections avec un poids adaptatif :
+\begin{equation}
+  h = S_1 + \frac{\sigma(S_1)}{\sigma(S_2)}\,S_2 .
+\end{equation}
+Chaque ligne de $\mathbf{P}$ a une somme nulle, donc $\mathbf{P}\,\mathbf{1} = \mathbf{0}$ :
+les variations d'intensité communes aux trois canaux sont éliminées \emph{par
+construction}. Le calcul est fait sur des fenêtres courtes (\SI{1,6}{\second}) recombinées
+par recouvrement-addition.
+
+\paragraph{Approches par apprentissage profond.} Des réseaux de neurones entraînés de bout
+en bout (DeepPhys, PhysNet, TS-CAN, PhysFormer\ldots) apprennent directement la relation
+entre la vidéo et le signal de pouls. Ils obtiennent les meilleurs scores sur les jeux de
+référence, mais demandent beaucoup de données annotées et généralisent parfois mal d'un
+jeu de données à l'autre. La boîte à outils rPPG-Toolbox \cite{liu2023toolbox} fournit un
+cadre commun d'évaluation de ces méthodes et des méthodes classiques. Dans ce projet,
+nous nous concentrons sur les méthodes classiques, explicables et sans apprentissage, qui
+se prêtent bien à une étude de robustesse.
+
+\subsection{Jeu de données UBFC-rPPG}
+
+Le jeu UBFC-rPPG \cite{bobbia2019} a été enregistré à l'Université de
+Bourgogne Franche-Comté. Sa partie DATASET\_2 contient 42 vidéos d'environ une minute,
+filmées à \SI{30}{images\per\second} en \num{640}$\times$\num{480} pixels, sans compression
+(format brut, environ \SI{1,4}{\giga\byte} par vidéo), avec une webcam grand public et en
+lumière naturelle. Les sujets jouent à un jeu de calcul mental pour faire varier leur
+fréquence cardiaque. La vérité terrain est fournie par un oxymètre de pouls au doigt
+(CMS50E) : le signal PPG, la fréquence cardiaque et les instants de mesure.
+
+% ==================================================================
+\section{Méthodologie}
+\label{sec:methodo}
+% ==================================================================
+
+\subsection{Vue d'ensemble de la chaîne de traitement}
+
+La figure~\ref{fig:chaine} résume la chaîne de traitement. Chaque vidéo est lue une seule
+fois ; pour chaque image, on applique éventuellement une dégradation simulée, on détecte le
+visage, on construit les masques des ROI et on calcule la moyenne des pixels R, G et B dans
+chaque ROI. Les séries temporelles obtenues sont ensuite traitées par les trois méthodes
+rPPG, puis la fréquence cardiaque est estimée par FFT sur des fenêtres glissantes et
+comparée à la référence de l'oxymètre.
+
+\begin{figure}[H]
+  \centering
+  \schemachaine
+  \caption{Chaîne de traitement mise en œuvre dans le notebook.}
+  \label{fig:chaine}
+\end{figure}
+
+\subsection{Données et sous-échantillonnage}
+
+Conformément aux consignes, nous travaillons sur un sous-échantillon : les huit premiers
+sujets disponibles de DATASET\_2 (sujets 1, 3, 4, 5, 8, 9, 10 et 11). Chaque vidéo est
+analysée en entier (environ une minute, soit près de \num{1800} images). Les données sont
+lues directement depuis Google Drive (raccourci vers le dossier public des auteurs) dans
+Google Colab, sans copie locale des fichiers volumineux.
+
+\paragraph{Nettoyage de la vérité terrain.} L'oxymètre fournit parfois des valeurs
+aberrantes, par exemple \SI{1}{BPM} pour le sujet 11, lorsque le doigt bouge dans la pince.
+Les valeurs hors de l'intervalle physiologique \SIrange{40}{180}{BPM} sont marquées comme
+invalides, et une fenêtre d'évaluation est exclue si plus de \SI{20}{\percent} de ses
+valeurs sont invalides ou si le BPM de référence sort de cet intervalle.
+
+\subsection{Détection du visage et régions d'intérêt}
+
+Nous utilisons MediaPipe Face Landmarker \cite{mediapipe}, qui estime 478 points 3D du
+visage à chaque image. En mode \texttt{VIDEO}, le détecteur exploite la continuité
+temporelle (suivi), ce qui stabilise les points d'une image à l'autre et réduit le
+tremblement des ROI.
+
+Trois ROI sont définies comme l'enveloppe convexe de quelques points du maillage : le
+\textbf{front} et les deux \textbf{joues}. Ces zones sont bien vascularisées, peu couvertes
+(pas de barbe, de sourcils ni de lèvres) et peu déformées par les expressions ; on évite les
+yeux (clignements) et la bouche (parole). La figure~\ref{fig:roi} montre ces ROI sur la
+première image du sujet 1.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering
+    \figextern{roi_illustration.png}{\linewidth}{ROI sur la première image (section 5)}
+    \caption{ROI obtenues sur UBFC (sujet 1).}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.52\linewidth}
+    \centering
+    \begin{tikzpicture}[scale=0.85]
+      % visage schématique
+      \draw[thick, fill=orange!8] (0,0) ellipse (2.1 and 2.8);
+      \fill[white, draw=gris] (-0.8,0.45) ellipse (0.42 and 0.2);
+      \fill[white, draw=gris] (0.8,0.45) ellipse (0.42 and 0.2);
+      \draw[gris, thick] (-1.25,0.9) -- (-0.4,1.0); \draw[gris, thick] (1.25,0.9) -- (0.4,1.0);
+      \draw[gris, thick] (0,0.2) -- (-0.15,-0.6) -- (0.15,-0.65);
+      \draw[gris, thick] (-0.55,-1.4) .. controls (0,-1.65) .. (0.55,-1.4);
+      % ROI
+      \draw[red!80!black, very thick, fill=red!15, fill opacity=0.6]
+        (-1.0,1.25) -- (-0.5,2.15) -- (0.5,2.15) -- (1.0,1.25) -- cycle;
+      \draw[vert!70!black, very thick, fill=vert!20, fill opacity=0.6]
+        (-1.75,-0.05) -- (-0.85,-0.1) -- (-0.75,-0.75) -- (-1.55,-1.0) -- cycle;
+      \draw[bleu, very thick, fill=bleu!20, fill opacity=0.6]
+        (1.75,-0.05) -- (0.85,-0.1) -- (0.75,-0.75) -- (1.55,-1.0) -- cycle;
+      \node[font=\footnotesize, red!70!black] at (3.0,1.9) {front};
+      \node[font=\footnotesize, vert!60!black] at (-3.1,-0.5) {joue g.};
+      \node[font=\footnotesize, bleu] at (3.1,-0.5) {joue d.};
+      \draw[red!70!black] (2.45,1.85) -- (0.8,1.7);
+      \draw[vert!60!black] (-2.5,-0.5) -- (-1.6,-0.5);
+      \draw[bleu] (2.5,-0.5) -- (1.6,-0.5);
+    \end{tikzpicture}
+    \caption{Principe : front et joues, sans yeux ni bouche.}
+  \end{subfigure}
+  \caption{Régions d'intérêt utilisées pour l'extraction du signal.}
+  \label{fig:roi}
+\end{figure}
+
+\paragraph{Signal RGB moyen.} Pour chaque image $t$ et chaque ROI $r$, on calcule la
+moyenne $\bar{\mathbf{c}}_r(t)$ des pixels R, G, B, ainsi que le nombre de pixels $n_r(t)$.
+Le signal combiné est la moyenne des trois ROI pondérée par leur surface :
+\begin{equation}
+  \bar{\mathbf{c}}(t) = \frac{\sum_r n_r(t)\,\bar{\mathbf{c}}_r(t)}{\sum_r n_r(t)} .
+\end{equation}
+Moyenner plusieurs milliers de pixels réduit fortement le bruit du capteur (d'un facteur
+$\sqrt{N}$ pour un bruit indépendant d'un pixel à l'autre). Les images où aucun visage
+n'est détecté sont marquées comme manquantes puis comblées par interpolation linéaire.
+
+\paragraph{Robustesse logicielle.} MediaPipe repose sur une bibliothèque native : un
+plantage de celle-ci ne peut pas être rattrapé par un \texttt{try/except} et fait tomber
+toute la session Colab. Le code vidéo est donc isolé dans un module
+\texttt{rppg\_video.py}, exécuté dans un processus séparé avec un délai maximal. En cas
+d'échec, le notebook bascule automatiquement sur un détecteur de Viola-Jones (OpenCV) avec
+des ROI rectangulaires. Lors de l'expérience finale, MediaPipe a fonctionné et a détecté le
+visage sur \SI{100}{\percent} des images des huit sujets : le repli n'a pas été utilisé.
+
+\subsection{Prétraitement et filtrage}
+
+Chaque signal est normalisé par sa moyenne (pour le canal vert sur toute la vidéo, pour
+CHROM et POS sur chaque fenêtre de \SI{1,6}{\second}), ce qui rend les méthodes
+indépendantes du niveau absolu de lumière et de la couleur de la peau. On applique ensuite
+un filtre de Butterworth passe-bande d'ordre 3 entre \SI{0,7}{} et \SI{4}{\hertz}, en avant
+puis en arrière (\texttt{filtfilt}) pour éviter tout déphasage. La réponse résultante
+(figure~\ref{fig:filtre}) atténue fortement la dérive lente (respiration, mouvements lents,
+variations progressives de lumière) et le bruit haute fréquence.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[width=0.8\linewidth, height=5cm,
+      xlabel={Fréquence (Hz)}, ylabel={Gain (dB)},
+      xmin=0, xmax=8, ymin=-60, ymax=5,
+      grid=both, grid style={gris!25},
+      yticklabel style={font=\footnotesize}, xticklabel style={font=\footnotesize},
+      /pgf/number format/use comma]
+      \fill[bleu!8] (axis cs:0.7,-60) rectangle (axis cs:4,5);
+      \addplot[very thick, bleu] table[x=f, y=gain] {figures/filtre.dat};
+      \node[font=\footnotesize, bleu] at (axis cs:2.35,-50) {bande cardiaque};
+      \node[font=\footnotesize, bleu] at (axis cs:2.35,-55) {42--240 BPM};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Réponse du filtre de Butterworth d'ordre 3 appliqué en \texttt{filtfilt}
+           (gain au carré), à \SI{30}{images\per\second}.}
+  \label{fig:filtre}
+\end{figure}
+
+\subsection{Méthodes rPPG implémentées}
+
+Les trois méthodes décrites en section~\ref{sec:etat} ont été implémentées en Python
+(NumPy, SciPy) :
+\begin{itemize}
+  \item \textbf{VERT} : canal G divisé par sa moyenne, moins 1, puis filtré ;
+  \item \textbf{CHROM} : signaux $X$ et $Y$ et coefficient $\alpha$ calculés sur des
+        fenêtres de \SI{1,6}{\second} avec \SI{50}{\percent} de recouvrement, pondérées par
+        une fenêtre de Hann puis recombinées par recouvrement-addition, et filtrées ;
+  \item \textbf{POS} : projection $\mathbf{P}$ et combinaison adaptative calculées sur une
+        fenêtre de \SI{1,6}{\second} glissant image par image, recombinées par
+        recouvrement-addition, puis filtrées.
+\end{itemize}
+
+\subsection{Estimation de la fréquence cardiaque}
+
+Le signal rPPG est découpé en fenêtres de \SI{10}{\second} (300 images) décalées de
+\SI{2}{\second}. Sur chaque fenêtre, on retire la moyenne, on applique une fenêtre de Hann
+et on calcule le spectre de puissance par FFT avec complétion par des zéros sur
+$2^{14}$ points (résolution d'affichage d'environ \SI{0,11}{BPM}). La fréquence
+cardiaque est donnée par le pic maximal dans la bande cardiaque :
+\begin{equation}
+  \widehat{\mathrm{BPM}} = 60 \times \arg\max_{f \in [0{,}7\,;\,4]\,\mathrm{Hz}} |X(f)|^2 .
+\end{equation}
+
+On calcule aussi un rapport signal sur bruit (SNR) inspiré de de Haan et Jeanne
+\cite{dehaan2013} : rapport entre l'énergie spectrale à $\pm$\SI{0,1}{\hertz} du pic et
+$\pm$\SI{0,2}{\hertz} de sa première harmonique, et l'énergie du reste de la bande, exprimé
+en décibels.
+
+\paragraph{Référence.} Le signal PPG de l'oxymètre est rééchantillonné aux instants des
+images vidéo, filtré de la même façon, et son BPM est estimé \emph{par la même procédure}
+(même fenêtre, même FFT). La comparaison porte ainsi sur des grandeurs de même résolution
+temporelle et fréquentielle.
+
+\subsection{Protocole d'évaluation}
+
+Pour chaque sujet, méthode et condition, chaque fenêtre fournit un couple
+(BPM estimé $\hat{y}_i$, BPM de référence $y_i$). Les métriques sont calculées sur
+l'ensemble des fenêtres de tous les sujets :
+\begin{align}
+  \mathrm{MAE}  &= \frac{1}{N}\sum_{i=1}^{N} |\hat{y}_i - y_i|, &
+  \mathrm{RMSE} &= \sqrt{\frac{1}{N}\sum_{i=1}^{N} (\hat{y}_i - y_i)^2},
+\end{align}
+ainsi que le coefficient de corrélation de Pearson $r$ entre $\hat{y}$ et $y$, et la
+proportion de fenêtres dont l'erreur est inférieure à \SI{5}{BPM}. La MAE donne l'erreur
+typique, la RMSE pénalise les grosses erreurs, $r$ mesure la capacité à suivre les
+variations du pouls, et le pourcentage sous \SI{5}{BPM} traduit une précision
+cliniquement acceptable. Un graphe de Bland-Altman complète l'analyse pour la meilleure
+méthode.
+
+\subsection{Dégradations simulées}
+
+Pour tester la robustesse sans enregistrer de nouvelles vidéos, nous dégradons
+artificiellement chaque image \emph{avant} la détection du visage
+(tableau~\ref{tab:degradations}). Les dégradations sont reproductibles (graine aléatoire
+fixée par image), et toutes les conditions sont calculées lors d'une seule lecture de la
+vidéo.
+
+\begin{table}[H]
+  \centering
+  \caption{Dégradations simulées appliquées aux images ($t$ en secondes).}
+  \label{tab:degradations}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Condition} & \textbf{Simulation} & \textbf{Situation réelle visée} \\
+    \midrule
+    Original & aucune & référence \\
+    Faible lumière & intensité $\times 0{,}3$ + bruit gaussien ($\sigma = 4$ niveaux) &
+      pièce sombre, caméra bas de gamme \\
+    Variation de lumière & gain $1 + 0{,}25\sin(2\pi\cdot 0{,}2\,t)$ + scintillement
+      aléatoire uniforme de $\pm\SI{3}{\percent}$ par image & nuage, écran, éclairage
+      instable \\
+    Mouvement & translation sinusoïdale ($\pm$\SI{15}{px} à \SI{0,5}{\hertz}
+      horizontalement, $\pm$\SI{8}{px} à \SI{0,35}{\hertz} verticalement), rotation
+      $\pm\ang{5}$ à \SI{0,3}{\hertz}, plus un tremblement aléatoire ($\sigma = \SI{2}{px}$)
+      & sujet qui bouge, caméra tenue à la main \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \figextern{conditions_apercu.png}{0.95\linewidth}{Aperçu des quatre conditions (section 6)}
+  \caption{Aperçu des quatre conditions sur une image du sujet 1.}
+  \label{fig:conditions}
+\end{figure}
+
+\subsection{Classifieur de fiabilité}
+\label{sec:methodo_clf}
+
+En situation réelle, aucun oxymètre n'est disponible pour vérifier la mesure. Nous
+cherchons donc à prédire, pour chaque fenêtre, si le BPM estimé est \textbf{fiable},
+c'est-à-dire si son erreur est inférieure à \SI{5}{BPM}, à partir d'indicateurs calculés
+uniquement sur la vidéo et le signal rPPG (tableau~\ref{tab:indicateurs}). La condition
+simulée n'est pas donnée au classifieur, car elle est inconnue en pratique.
+
+\begin{table}[H]
+  \centering
+  \caption{Indicateurs de qualité utilisés par le classifieur.}
+  \label{tab:indicateurs}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    \textbf{Indicateur} & \textbf{Définition} \\
+    \midrule
+    \texttt{snr\_db} & SNR du spectre (pic et harmonique contre reste de la bande), en dB \\
+    \texttt{ratio\_pics} & netteté du spectre : puissance du pic principal divisée par celle
+      du deuxième pic (hors voisinage de \SI{0,2}{\hertz}), en échelle logarithmique \\
+    \texttt{accord\_methodes} & écart entre le BPM de la méthode et la médiane des trois
+      méthodes sur la même fenêtre \\
+    \texttt{delta\_bpm} & variation du BPM par rapport à la fenêtre précédente (un cœur ne
+      saute pas de \SI{30}{BPM} en \SI{2}{\second}) \\
+    \texttt{lum\_moy}, \texttt{var\_lum} & niveau moyen du canal vert dans les ROI et sa
+      variation relative (écart type / moyenne) \\
+    \texttt{pct\_manquant} & pourcentage d'images de la fenêtre sans visage détecté \\
+    \texttt{methode} & méthode utilisée (VERT, CHROM, POS), en variables indicatrices \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Trois modèles sont comparés : une régression logistique sur le SNR seul (règle de seuil
+simple, référence), une régression logistique sur tous les indicateurs, et une forêt
+aléatoire (300 arbres, au moins 5 exemples par feuille). Les classes étant déséquilibrées,
+on utilise une pondération équilibrée des classes et on suit l'aire sous la courbe ROC
+(AUC) et l'exactitude équilibrée.
+
+\paragraph{Validation par sujet laissé de côté.} Les fenêtres d'un même sujet se
+chevauchent et se ressemblent beaucoup ; les mélanger entre apprentissage et test
+donnerait des scores trop optimistes. On utilise donc une validation croisée
+\emph{leave-one-subject-out} : on entraîne sur sept sujets, on teste sur le huitième, et on
+recommence pour chaque sujet.
+
+\subsection{Environnement logiciel et reproductibilité}
+
+Les expériences ont été menées dans Google Colab (processeur, sans GPU), avec Python,
+NumPy, SciPy, pandas, scikit-learn, Matplotlib, OpenCV et MediaPipe (API Tasks). Tous les
+paramètres sont regroupés dans une cellule de configuration du notebook
+(annexe~\ref{ann:param}), les signaux extraits sont mis en cache, et les tableaux de
+résultats sont exportés au format CSV. L'extraction prend environ 3 à 4 minutes par sujet
+pour les quatre conditions.
+
+% ==================================================================
+\section{Résultats et analyse}
+\label{sec:resultats}
+% ==================================================================
+
+\subsection{Qualité de la détection et données retenues}
+
+En condition originale, MediaPipe a détecté le visage sur \SI{100}{\percent} des images
+des huit sujets (le taux par condition est affiché par la section 7 du notebook). Pour le sujet 11, dix
+fenêtres ont été exclues de l'évaluation en raison des valeurs aberrantes de l'oxymètre ;
+aucune autre exclusion n'a été nécessaire.
+
+\subsection{Comparaison des méthodes en condition originale}
+
+Le tableau~\ref{tab:original} présente les résultats en condition originale, sur
+l'ensemble des fenêtres des huit sujets.
+
+\begin{table}[H]
+  \centering
+  \caption{Performances des trois méthodes en condition originale (8 sujets, fenêtres de
+           \SI{10}{\second}).}
+  \label{tab:original}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    \textbf{Méthode} & \textbf{MAE (BPM)} $\downarrow$ & \textbf{$r$ de Pearson} $\uparrow$
+      & \textbf{Fenêtres $<$ 5 BPM} $\uparrow$ \\
+    \midrule
+    VERT  & 10,16 & 0,04 & -- \\
+    CHROM & 1,80  & 0,95 & -- \\
+    \rowcolor{bleu!8}
+    POS   & \textbf{1,69} & \textbf{0,96} & \textbf{\SI{95}{\percent}} \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  {\footnotesize Les valeurs non reportées (--) et la RMSE figurent dans le tableau
+  \texttt{tab\_methodes} du notebook (section 9).}
+\end{table}
+
+\paragraph{Analyse.} Les deux méthodes de chrominance sont nettement plus précises que le
+canal vert : POS et CHROM ont une erreur moyenne inférieure à \SI{2}{BPM} et suivent
+fidèlement les variations du pouls ($r \geq 0{,}95$). POS est légèrement meilleure que
+CHROM, et \SI{95}{\percent} de ses fenêtres ont une erreur inférieure à \SI{5}{BPM}. Le
+canal vert, en revanche, a une MAE de \SI{10,16}{BPM} et une corrélation quasi nulle
+($r = 0{,}04$) : ses estimations ne suivent pas le pouls réel. Cela s'explique par le modèle
+de l'équation~\eqref{eq:modele_norm} : même sans dégradation ajoutée, les vidéos UBFC
+contiennent de petites variations d'éclairage naturel et de légers mouvements de la tête
+(les sujets jouent à un jeu sur écran). Ces variations, de même ordre de grandeur que le
+pouls, s'ajoutent directement au canal vert, alors que CHROM et POS les éliminent en
+grande partie. L'hypothèse \textbf{H1} est donc confirmée.
+
+\begin{figure}[H]
+  \centering
+  \figextern{evaluation_original.png}{\linewidth}{BPM estimé contre référence et
+    Bland-Altman (fichier enregistré par la section 9)}
+  \caption{BPM estimé en fonction du BPM de référence pour chaque méthode (condition
+           originale) et graphe de Bland-Altman de la meilleure méthode (POS).}
+  \label{fig:eval_orig}
+\end{figure}
+
+La figure~\ref{fig:eval_orig} illustre ce constat : les points de POS et de CHROM sont
+regroupés autour de la diagonale, tandis que ceux du canal vert sont dispersés, avec de
+nombreuses fenêtres où le pic du spectre tombe sur une fréquence parasite. Le graphe de
+Bland-Altman de POS permet de vérifier l'absence de biais systématique important et la
+largeur des limites d'accord.
+
+\subsection{Robustesse aux dégradations}
+
+Le tableau~\ref{tab:conditions} et la figure~\ref{fig:mae_cond} présentent la MAE de chaque
+méthode dans les quatre conditions.
+
+\begin{table}[H]
+  \centering
+  \caption{MAE (BPM) selon la condition et la méthode (8 sujets). Meilleure valeur de
+           chaque condition en gras.}
+  \label{tab:conditions}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    \textbf{Condition} & \textbf{VERT} & \textbf{CHROM} & \textbf{POS} \\
+    \midrule
+    Original             & 10,16 & 1,80 & \textbf{1,69} \\
+    Faible lumière       & 11,7  & 9,8  & \textbf{7,37} \\
+    Variation de lumière & 50,6  & 38,3 & \textbf{1,68} \\
+    Mouvement            & 29,9  & \textbf{1,76} & 1,78 \\
+    \midrule
+    Moyenne des conditions & 25,6 & 12,9 & \textbf{3,13} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \graphemae{0.9\linewidth}{6.5cm}
+  \caption{MAE de chaque méthode selon la condition.}
+  \label{fig:mae_cond}
+\end{figure}
+
+\paragraph{Variation de lumière.} C'est la condition qui sépare le plus nettement les
+méthodes : le canal vert (\SI{50,6}{BPM}) et CHROM (\SI{38,3}{BPM}) échouent, alors que POS
+conserve exactement sa précision de la condition originale (\SI{1,68}{BPM}). La
+composante lente du gain (\SI{0,2}{\hertz}, soit \SI{12}{BPM}) est hors de la bande
+cardiaque et largement supprimée par le filtre ; c'est le scintillement aléatoire de
+$\pm\SI{3}{\percent}$ par image, un bruit large bande dont l'amplitude dépasse de loin
+celle du pouls, qui pollue la bande \SIrange{0,7}{4}{\hertz}. Comme ce gain multiplie les
+trois canaux de la même façon, il agit selon la direction $\mathbf{1}$ de
+l'équation~\eqref{eq:modele_norm}. Pour POS, $\mathbf{P}\,\mathbf{1} = \mathbf{0}$ : chacune
+des deux projections $S_1 = G_n - B_n$ et $S_2 = G_n + B_n - 2R_n$ est insensible à ce gain,
+quel que soit le poids adaptatif. Pour CHROM, au contraire, chaque signal $X$ et $Y$
+contient le gain (la somme des coefficients de chaque ligne vaut 1, pas 0) ; il ne
+s'annule dans $S = X - \alpha Y$ que si $\alpha$ vaut exactement 1. Le moindre écart de
+$\alpha$ laisse passer une fraction du scintillement, qui suffit à masquer le pouls. Cette
+différence structurelle entre les deux méthodes explique l'écart observé.
+
+\paragraph{Mouvement.} Le canal vert est fortement dégradé (\SI{29,9}{BPM}), alors que
+CHROM et POS restent à environ \SI{1,8}{BPM}. Le suivi des points par MediaPipe fait
+suivre les ROI au visage, mais le mouvement modifie l'orientation de la peau par rapport à
+la lumière (ombrage), et le tremblement des points fait entrer et sortir des pixels de
+luminosités différentes au bord des ROI. Ces effets modifient surtout l'intensité, commune
+aux trois canaux : les méthodes de chrominance les compensent, pas le canal vert.
+
+\paragraph{Faible lumière.} C'est la seule condition qui dégrade les trois méthodes : VERT
+\SI{11,7}{BPM}, CHROM \SI{9,8}{BPM}, POS \SI{7,37}{BPM}. Ici, ce n'est plus une
+perturbation que l'on peut éliminer par une combinaison des canaux, c'est le signal
+lui-même qui s'affaiblit : la composante pulsatile est proportionnelle à l'intensité
+(divisée par trois), alors que le bruit du capteur ne l'est pas. De plus, à faible
+intensité, la quantification sur 8 bits devient grossière par rapport à des variations
+pulsatiles de l'ordre de \SI{0,1}{\percent} à \SI{0,5}{\percent}. Le moyennage spatial sur
+des milliers de pixels limite l'effet du bruit, mais ne suffit pas. POS reste la méthode la
+moins affectée.
+
+\paragraph{Bilan.} L'hypothèse \textbf{H2} est confirmée, avec une nuance : CHROM résiste
+au mouvement mais pas au scintillement de la lumière, alors que POS résiste aux deux. En
+moyenne sur les quatre conditions, la MAE de POS (\SI{3,13}{BPM}) est quatre fois plus
+faible que celle de CHROM (\SI{12,9}{BPM}) et huit fois plus faible que celle du canal vert
+(\SI{25,6}{BPM}).
+
+\begin{figure}[H]
+  \centering
+  \figextern{robustesse_conditions.png}{\linewidth}{MAE et SNR moyen par condition
+    (fichier enregistré par la section 10)}
+  \caption{MAE et SNR moyen par condition et par méthode (sortie du notebook).}
+  \label{fig:robustesse_nb}
+\end{figure}
+
+La figure~\ref{fig:robustesse_nb} met en regard l'erreur et le SNR moyen : les conditions et
+les méthodes dont la MAE est élevée sont aussi celles dont le SNR est faible, ce qui motive
+l'utilisation du SNR, et plus généralement d'indicateurs de qualité, pour estimer la
+fiabilité d'une mesure.
+
+\subsection{Classifieur de fiabilité}
+
+Sur l'ensemble des fenêtres (trois méthodes, quatre conditions, huit sujets),
+\SI{70,9}{\percent} sont fiables (erreur $<$ \SI{5}{BPM}). Le tableau~\ref{tab:clf} compare
+les trois modèles en validation par sujet laissé de côté.
+
+\begin{table}[H]
+  \centering
+  \caption{Performances des classifieurs de fiabilité (validation \emph{leave-one-subject-out},
+           8 sujets).}
+  \label{tab:clf}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    \textbf{Modèle} & \textbf{AUC} & \textbf{Exactitude équilibrée} \\
+    \midrule
+    SNR seul (régression logistique) & 0,86 & -- \\
+    Régression logistique (tous indicateurs) & 0,96 & -- \\
+    \rowcolor{bleu!8}
+    Forêt aléatoire (tous indicateurs) & \textbf{0,96} & \textbf{0,88} \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  {\footnotesize Exactitude, précision, rappel et F1 de chaque modèle : tableau
+  \texttt{tab\_clf} du notebook (section 10 bis).}
+\end{table}
+
+\paragraph{Analyse.} Le SNR seul est déjà un bon indicateur (AUC 0,86), mais la
+combinaison des indicateurs améliore nettement la discrimination (AUC 0,96). La régression
+logistique et la forêt aléatoire font jeu égal, ce qui suggère que la relation entre les
+indicateurs et la fiabilité est en grande partie monotone et simple. L'indicateur le plus
+important pour la forêt aléatoire est l'\textbf{accord entre les méthodes}, devant la
+netteté du pic et le SNR : lorsque les trois méthodes, qui réagissent différemment aux
+perturbations, donnent le même BPM, cette valeur est très probablement correcte.
+L'hypothèse \textbf{H3} est confirmée.
+
+\begin{figure}[H]
+  \centering
+  \figextern{classifieur_roc.png}{\linewidth}{Courbes ROC et matrice de confusion
+    (fichier enregistré par la section 10 bis)}
+  \caption{Courbes ROC des trois modèles et matrice de confusion de la forêt aléatoire
+           (validation par sujet laissé de côté).}
+  \label{fig:roc}
+\end{figure}
+
+\paragraph{Utilité pratique.} On ne conserve que les fenêtres dont la probabilité d'être
+fiable, prédite par la forêt aléatoire, est au moins de 0,5 (figure~\ref{fig:filtrage}).
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[width=0.75\linewidth, height=5.2cm,
+      xbar, bar width=11pt, xmin=0, xmax=16.5,
+      xlabel={MAE (BPM)},
+      symbolic y coords={vert,tout},
+      ytick=data, yticklabels={VERT en faible lumière,Toutes les fenêtres}, yticklabel style={font=\footnotesize, align=right},
+      xticklabel style={font=\footnotesize},
+      enlarge y limits=0.45,
+      nodes near coords, nodes near coords style={font=\footnotesize,
+        /pgf/number format/.cd, fixed, precision=2, use comma},
+      legend style={at={(0.5,1.03)}, anchor=south, font=\footnotesize, legend columns=2},
+      xmajorgrids, grid style={gris!30}]
+      \addplot[fill=gris!50, draw=gris] coordinates {(11.7,vert) (13.9,tout)};
+      \addplot[fill=bleu!70, draw=bleu] coordinates {(2.2,vert) (2.55,tout)};
+      \legend{avant filtrage, fenêtres jugées fiables}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Effet du filtrage par le classifieur : la MAE globale passe de \SI{13,9}{} à
+           \SI{2,55}{BPM} en conservant \SI{71,5}{\percent} des fenêtres.}
+  \label{fig:filtrage}
+\end{figure}
+
+La MAE globale, toutes méthodes et conditions confondues, passe de \SI{13,9}{BPM} à
+\SI{2,55}{BPM}, tout en conservant \SI{71,5}{\percent} des fenêtres, une proportion proche
+de celle des fenêtres réellement fiables (\SI{70,9}{\percent}). Même pour le canal vert en
+faible lumière, l'une des pires configurations, la MAE des fenêtres conservées tombe de
+\SI{11,7}{} à \SI{2,2}{BPM}. Le système peut donc signaler lui-même ses mesures douteuses
+au lieu d'afficher un BPM faux, ce qui est essentiel pour un usage réel.
+
+% ==================================================================
+\section{Discussion}
+\label{sec:discussion}
+% ==================================================================
+
+\subsection{Interprétation générale}
+
+Les résultats confirment les trois hypothèses et dessinent une hiérarchie claire :
+POS $>$ CHROM $\gg$ VERT. Le point le plus marquant est que la robustesse des méthodes
+s'explique directement par le modèle physique de la réflexion de la peau : une
+perturbation qui agit sur l'intensité, commune aux trois canaux (scintillement, ombrage
+dû au mouvement), est éliminée par une projection orthogonale à $\mathbf{1}$, alors
+qu'une perturbation qui réduit le signal lui-même (faible lumière) ne peut être compensée
+par aucune combinaison des canaux. Le choix de la méthode rPPG n'est donc pas un simple
+réglage : il conditionne les situations dans lesquelles le système reste utilisable.
+
+\subsection{Comparaison avec la littérature}
+
+Sur UBFC-rPPG, la boîte à outils rPPG-Toolbox \cite{liu2023toolbox} rapporte, pour
+l'évaluation des méthodes classiques sur l'ensemble des 42 sujets, une MAE d'environ
+\SI{4}{BPM} pour CHROM et POS (corrélation de 0,89 à 0,92) et de près de \SI{20}{BPM}
+pour le canal vert. Nos résultats suivent la même hiérarchie. Nos MAE plus faibles
+(\SI{1,7}{} à \SI{1,8}{BPM}) doivent être interprétées avec prudence : nous n'utilisons
+que huit sujets, avec des fenêtres de \SI{10}{\second}, des ROI choisies à la main
+et une référence estimée par la même FFT que le signal rPPG, alors que la boîte à outils
+utilise un protocole et des prétraitements différents. Les chiffres ne sont donc pas
+directement comparables, mais l'ordre de grandeur et le classement des méthodes sont
+cohérents avec l'état de l'art.
+
+\subsection{Limites}
+
+\begin{itemize}
+  \item \textbf{Taille de l'échantillon.} Huit sujets sur 42 : les moyennes sont
+        sensibles à un sujet difficile, et la diversité des sujets (couleur de peau,
+        pilosité, âge) est limitée. Un test sur l'ensemble de DATASET\_2 permettrait de
+        confirmer les tendances.
+  \item \textbf{Dégradations simulées.} Les perturbations sont synthétiques et
+        appliquées à des vidéos déjà acquises. Une vraie faible lumière modifie aussi le
+        temps d'exposition, le gain et la compression de la caméra ; un vrai mouvement
+        de la tête en 3D crée des occultations et des changements d'ombre plus complexes
+        qu'une transformation affine de l'image. Les conclusions de robustesse sont donc
+        indicatives.
+  \item \textbf{Vérité terrain.} L'oxymètre est placé au doigt, alors que le signal rPPG
+        provient du visage : l'onde de pouls n'y arrive pas au même instant (temps de
+        transit), et l'oxymètre lui-même produit des artefacts. Le sujet 11 en est un
+        exemple : des valeurs à \SI{1}{BPM} ont imposé l'exclusion de dix fenêtres. Sans
+        ce nettoyage, ces fenêtres auraient artificiellement gonflé l'erreur de toutes
+        les méthodes.
+  \item \textbf{Fenêtre fixe.} Une fenêtre de \SI{10}{\second} offre un bon compromis
+        entre résolution fréquentielle et réactivité, mais lisse les variations rapides
+        du rythme cardiaque.
+  \item \textbf{Classifieur.} Il est entraîné et testé sur les mêmes types de
+        dégradations simulées : ses performances sur des perturbations réelles, d'un
+        autre type, restent à vérifier. Par ailleurs, l'indicateur
+        \texttt{accord\_methodes} suppose que les trois méthodes sont calculées en
+        parallèle, ce qui augmente légèrement le coût de calcul.
+  \item \textbf{Temps de calcul.} L'extraction prend 3 à 4 minutes par sujet sur Colab
+        pour quatre conditions, soit un temps proche du temps réel pour une seule
+        condition ; une démonstration en direct demande d'alléger la détection (par
+        exemple en ne recalculant pas les points à chaque image).
+\end{itemize}
+
+\subsection{Difficultés techniques rencontrées}
+
+La principale difficulté a été logicielle. Dans Google Colab, la session plantait ou
+restait bloquée dès la lecture des vidéos. Nous avons d'abord soupçonné MediaPipe, et isolé
+tout le code vidéo dans un processus séparé avec un délai maximal et un repli automatique.
+La cause réelle était ailleurs : l'installation de MediaPipe ajoutait une version d'OpenCV
+aux deux déjà présentes, et OpenCV~5.1 provoquait une erreur de segmentation en lisant les
+vidéos brutes non compressées d'UBFC (\SI{1,4}{\giga\byte} chacune). La solution a consisté
+à désinstaller toutes les versions d'OpenCV et à n'en installer qu'une seule, la version
+4.12, qui lit correctement ces fichiers. Cet épisode souligne l'importance de figer les
+versions des bibliothèques pour la reproductibilité, et il est documenté dans la cellule
+d'installation du notebook.
+
+% ==================================================================
+\section{Conclusion et perspectives}
+\label{sec:conclusion}
+% ==================================================================
+
+Ce projet a mis en œuvre une chaîne complète de mesure du rythme cardiaque par vidéo, de la
+détection du visage jusqu'à l'estimation de la fiabilité de la mesure. Sur huit sujets
+d'UBFC-rPPG, la méthode POS donne les meilleurs résultats (MAE \SI{1,69}{BPM},
+$r = 0{,}96$, \SI{95}{\percent} des fenêtres à moins de \SI{5}{BPM}). Elle est aussi la plus
+robuste : elle n'est pas affectée par les variations d'éclairage et le mouvement simulés,
+grâce à une projection qui élimine par construction les variations d'intensité communes
+aux trois canaux. La faible lumière reste la principale limite de toutes les méthodes.
+Enfin, un classifieur fondé sur des indicateurs calculés sur la vidéo seule identifie les
+mesures non fiables (AUC 0,96) et divise par plus de cinq l'erreur globale des mesures
+conservées.
+
+\paragraph{Perspectives.}
+\begin{itemize}
+  \item \textbf{Démonstration en direct} : appliquer la chaîne MediaPipe, ROI, POS et FFT
+        au flux d'une webcam, en affichant le BPM et l'indicateur de fiabilité du
+        classifieur enregistré (\texttt{classifieur\_fiabilite.joblib}).
+  \item \textbf{Évaluation élargie} : traiter les 42 sujets de DATASET\_2, puis d'autres
+        jeux de données (PURE, MMPD) pour tester la généralisation.
+  \item \textbf{Conditions réelles} : enregistrer quelques vidéos en vraie faible
+        lumière et en mouvement réel, avec un oxymètre, pour valider les conclusions
+        obtenues par simulation.
+  \item \textbf{Méthodes avancées} : sélection adaptative des ROI selon leur SNR, et
+        comparaison avec une méthode par apprentissage profond (par exemple PhysNet via
+        rPPG-Toolbox).
+\end{itemize}
+
+% ------------------------------------------------------------------
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{Références}
+
+\bibitem{bobbia2019}
+S.~Bobbia, R.~Macwan, Y.~Benezeth, A.~Mansouri, J.~Dubois,
+\enquote{Unsupervised skin tissue segmentation for remote photoplethysmography},
+\emph{Pattern Recognition Letters}, vol.~124, pp.~82--90, 2019.
+
+\bibitem{verkruysse2008}
+W.~Verkruysse, L.~O.~Svaasand, J.~S.~Nelson,
+\enquote{Remote plethysmographic imaging using ambient light},
+\emph{Optics Express}, vol.~16, no.~26, pp.~21434--21445, 2008.
+
+\bibitem{poh2010}
+M.-Z.~Poh, D.~J.~McDuff, R.~W.~Picard,
+\enquote{Non-contact, automated cardiac pulse measurements using video imaging and blind
+source separation},
+\emph{Optics Express}, vol.~18, no.~10, pp.~10762--10774, 2010.
+
+\bibitem{dehaan2013}
+G.~de~Haan, V.~Jeanne,
+\enquote{Robust pulse rate from chrominance-based rPPG},
+\emph{IEEE Transactions on Biomedical Engineering}, vol.~60, no.~10, pp.~2878--2886, 2013.
+
+\bibitem{wang2017}
+W.~Wang, A.~C.~den~Brinker, S.~Stuijk, G.~de~Haan,
+\enquote{Algorithmic principles of remote PPG},
+\emph{IEEE Transactions on Biomedical Engineering}, vol.~64, no.~7, pp.~1479--1491, 2017.
+
+\bibitem{liu2023toolbox}
+X.~Liu, G.~Narayanswamy, A.~Paruchuri, X.~Zhang, J.~Tang, Y.~Zhang, R.~Sengupta,
+S.~Patel, Y.~Wang, D.~McDuff,
+\enquote{rPPG-Toolbox: Deep remote PPG toolbox},
+\emph{Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks
+Track}, 2023.
+
+\bibitem{mediapipe}
+Google, \enquote{MediaPipe Face Landmarker},
+\url{https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker}.
+
+\end{thebibliography}
+
+% ------------------------------------------------------------------
+\appendix
+\section{Paramètres de l'expérience}
+\label{ann:param}
+
+\begin{table}[H]
+  \centering
+  \caption{Paramètres utilisés pour l'expérience finale.}
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Paramètre} & \textbf{Valeur} \\
+    \midrule
+    Sujets & 1, 3, 4, 5, 8, 9, 10, 11 (UBFC-rPPG, DATASET\_2) \\
+    Durée analysée & vidéo entière (environ \SI{60}{\second}) \\
+    Détection du visage & MediaPipe Face Landmarker, mode VIDEO, processeur \\
+    ROI & front, joue gauche, joue droite (enveloppes convexes) \\
+    Bande cardiaque & \SIrange{0,7}{4}{\hertz} (Butterworth ordre 3, \texttt{filtfilt}) \\
+    Fenêtre CHROM / POS & \SI{1,6}{\second} \\
+    Fenêtre d'estimation du BPM & \SI{10}{\second}, pas de \SI{2}{\second} \\
+    FFT & fenêtre de Hann, $2^{14}$ points \\
+    Référence valide & \SIrange{40}{180}{BPM}, au plus \SI{20}{\percent} de valeurs invalides \\
+    Seuil de fiabilité & erreur $<$ \SI{5}{BPM} \\
+    Forêt aléatoire & 300 arbres, 5 exemples min. par feuille, classes équilibrées \\
+    Bibliothèque vidéo & OpenCV 4.12 (\texttt{opencv-contrib-python}, version unique) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Organisation du notebook}
+
+Le notebook \texttt{rPPG\_UBFC\_JAI\_Chaimae.ipynb} suit la structure du rapport :
+\begin{enumerate}[label=\arabic*.]
+  \item Introduction et objectifs ;
+  \item Installation et imports (version unique d'OpenCV, redémarrage automatique) ;
+  \item Paramètres de l'expérience ;
+  \item Chargement des données UBFC-rPPG et de la vérité terrain ;
+  \item Détection du visage, ROI et module vidéo séparé (\texttt{rppg\_video.py}) ;
+  \item Dégradations simulées ;
+  \item Extraction du signal RGB moyen (avec cache) ;
+  \item Méthodes rPPG et estimation du BPM ;
+  \item Évaluation face à la vérité terrain ;
+  \item Robustesse aux dégradations ; 10 bis. Classifieur de fiabilité ;
+  \item[11.] Discussion et conclusion.
+\end{enumerate}
+
+\end{document}

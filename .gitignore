@@ -1,0 +1,38 @@
+# Données (UBFC fait ~1,4 Go par vidéo : jamais dans git)
+data/*
+!data/README.md
+*.avi
+*.task
+rppg_work/
+cache/
+*.npz
+*.joblib
+
+# Résultats générés (on versionne seulement les figures choisies pour le rapport)
+resultats/*
+!resultats/README.md
+!resultats/figures/
+resultats/figures/*
+!resultats/figures/.gitkeep
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+.pytest_cache/
+journal_video.txt
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+.DS_Store
