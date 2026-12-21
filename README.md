@@ -62,8 +62,12 @@ python -m rppg.video extraire data/DATASET_2/subject1/vid.avi subject1.npz \
 
 ## Démo en direct (webcam)
 
-Colab n'a pas d'accès continu à la webcam : la démo se lance **sur le PC**, dans le même environnement
-que ci-dessus (`opencv-contrib-python` 4.12 *non headless*, pour l'affichage).
+Deux possibilités :
+
+- **Dans Colab** : section 10 quater du notebook. La caméra passe par le navigateur (cliquer sur
+  *Autoriser*), le BPM s'affiche sous la vidéo et se met à jour chaque seconde.
+- **Sur le PC** (plus fluide) : le script ci-dessous, dans le même environnement que plus haut
+  (`opencv-contrib-python` 4.12 *non headless*, pour l'affichage).
 
 1. Exécuter le notebook sur Colab jusqu'à la section 10 bis, puis télécharger
    `/content/rppg/resultats/classifieur_fiabilite.joblib` (panneau Fichiers à gauche, clic droit → Télécharger)
