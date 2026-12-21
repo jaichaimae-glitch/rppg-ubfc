@@ -16,7 +16,7 @@ git push -u origin signal/classifieur      # puis ouvrir la pull request sur Git
 
 ## Notebook
 
-- Un seul notebook livrable : `notebooks/rPPG_UBFC_JAI_Chaimae.ipynb` (coordonné par le Membre 1).
+- Un seul notebook livrable : `notebooks/rPPG_UBFC.ipynb` (coordonné par le Membre 1).
 - Avant de committer : *Modifier → Effacer toutes les sorties* sauf pour la version finale,
   pour garder des diffs lisibles et un fichier léger.
 - Le code stable passe dans `src/rppg/` ; le notebook l'appelle ou le recopie avec commentaires.

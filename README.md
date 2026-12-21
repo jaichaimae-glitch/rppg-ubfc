@@ -22,7 +22,7 @@ vidéo ──► visage (MediaPipe Face Landmarker / Haar) ──► ROI front +
 ```
 .
 ├── notebooks/
-│   └── rPPG_UBFC_JAI_Chaimae.ipynb   # notebook commenté (livrable), prévu pour Google Colab
+│   └── rPPG_UBFC.ipynb   # notebook commenté (livrable), prévu pour Google Colab
 ├── src/rppg/                         # code réutilisable extrait du notebook
 │   ├── donnees.py                    # sujets UBFC, vérité terrain, infos vidéo
 │   ├── video.py                      # visage, ROI, dégradations simulées, extraction RGB (CLI)
@@ -40,7 +40,7 @@ vidéo ──► visage (MediaPipe Face Landmarker / Haar) ──► ROI front +
 
 ## Démarrage rapide
 
-**Google Colab (recommandé)** : ouvrir `notebooks/rPPG_UBFC_JAI_Chaimae.ipynb`, régler `DATA_DIR`
+**Google Colab (recommandé)** : ouvrir `notebooks/rPPG_UBFC.ipynb`, régler `DATA_DIR`
 (section 3), puis *Exécution → Tout exécuter*. La première cellule installe OpenCV 4.12 + MediaPipe
 et redémarre la session une fois.
 
