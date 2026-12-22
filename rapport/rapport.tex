@@ -69,9 +69,7 @@ robustesse à la lumière et au mouvement, et classifieur de fiabilité}\\[0.3cm
 
 \begin{minipage}[t]{0.48\linewidth}
 \raggedright
-\textbf{Réalisé par :}\\
-JAI Chaimae\\[8pt]
-\textbf{Groupe :}\\
+\textbf{Réalisé par le groupe :}\\
 JAI Chaimae\\
 Bouadou Hasnaa\\
 Matal El Mahdi
@@ -111,6 +109,10 @@ faible lumière dégrade les trois méthodes. Enfin, un classifieur de fiabilit�
 uniquement sur des indicateurs calculés à partir de la vidéo, prédit si une estimation est
 fiable (AUC $= 0{,}96$ en validation par sujet laissé de côté) ; ne conserver que les
 fenêtres jugées fiables fait passer la MAE globale de \SI{13,9}{} à \SI{2,55}{BPM}.
+La chaîne a enfin été appliquée hors du jeu de données, à une vidéo filmée au téléphone
+et à une mesure en direct par webcam. Sur la vidéo personnelle, les trois méthodes
+s'accordent entre elles (58 à \SI{65}{BPM}) mais sous-estiment le pouls de l'oxymètre
+(\SI{76}{BPM}), ce qui met en évidence les limites de la généralisation et du classifieur.
 
 \medskip
 \noindent\textbf{Mots-clés :} rPPG, fréquence cardiaque, traitement vidéo, MediaPipe,
@@ -127,7 +129,10 @@ POS methods on eight subjects of UBFC-rPPG. POS reaches a mean absolute error of
 ($r = 0.96$). Under simulated illumination changes and head motion, POS stays below
 2~BPM while GREEN fails; low light degrades all methods. A reliability classifier using
 video-only quality indicators reaches an AUC of 0.96 (leave-one-subject-out) and lowers the
-overall error from 13.9 to 2.55~BPM by discarding unreliable windows.
+overall error from 13.9 to 2.55~BPM by discarding unreliable windows. On a smartphone
+video of our own, the three methods agree with each other (58--65~BPM) but underestimate
+the oximeter (76~BPM), which exposes the limits of generalisation. A live webcam demo
+applies the same pipeline in real time.
 \end{abstract}
 \end{otherlanguage}
 
@@ -189,6 +194,8 @@ Les objectifs du projet sont les suivants :
         de mouvement.
   \item Concevoir un classifieur qui prédit, sans vérité terrain, si une estimation est
         fiable.
+  \item Appliquer la chaîne hors du jeu de données : sur une vidéo filmée par nos soins,
+        puis en direct à partir d'une webcam.
 \end{enumerate}
 
 \subsection{Hypothèses de travail}
@@ -214,7 +221,7 @@ la littérature. La section~\ref{sec:methodo} décrit les données et la méthod
 section~\ref{sec:resultats} présente et analyse les résultats. La
 section~\ref{sec:discussion} discute ces résultats, les compare à la littérature et en
 expose les limites. La section~\ref{sec:conclusion} conclut et propose des perspectives.
-Le notebook commenté \texttt{rPPG\_UBFC\_JAI\_Chaimae.ipynb} accompagne ce rapport et
+Le notebook commenté \texttt{rPPG\_UBFC.ipynb} accompagne ce rapport et
 permet de reproduire toutes les expériences.
 
 % ==================================================================
@@ -350,7 +357,7 @@ comparée à la référence de l'oxymètre.
 
 Conformément aux consignes, nous travaillons sur un sous-échantillon : les huit premiers
 sujets disponibles de DATASET\_2 (sujets 1, 3, 4, 5, 8, 9, 10 et 11). Chaque vidéo est
-analysée en entier (environ une minute, soit près de \num{1800} images). Les données sont
+analysée en entier : de \num{1368} à \num{2031} images selon le sujet, soit 46 à \SI{68}{\second} à environ \SI{29,5}{images\per\second}. Les données sont
 lues directement depuis Google Drive (raccourci vers le dossier public des auteurs) dans
 Google Colab, sans copie locale des fichiers volumineux.
 
@@ -592,14 +599,55 @@ donnerait des scores trop optimistes. On utilise donc une validation croisée
 \emph{leave-one-subject-out} : on entraîne sur sept sujets, on teste sur le huitième, et on
 recommence pour chaque sujet.
 
+\subsection{Application hors du jeu de données}
+\label{sec:methodo_reel}
+
+Pour vérifier que la chaîne fonctionne en dehors des conditions contrôlées d'UBFC, nous
+l'avons appliquée à deux types de vidéos réelles.
+
+\paragraph{Vidéo personnelle (section 10 ter du notebook).} Une vidéo d'environ
+\SI{30}{\second} du visage est filmée au téléphone, posé et immobile, de face, en lumière
+stable, sans filtre ni mode « beauté ». Le pouls de référence est mesuré avec un oxymètre
+de pouls (\SI{76}{BPM}). La vidéo est envoyée dans Colab et traitée par exactement la
+même chaîne que les vidéos UBFC (MediaPipe, ROI, VERT/CHROM/POS, FFT sur fenêtres de
+\SI{10}{\second}), puis la forêt aléatoire de la section~\ref{sec:methodo_clf} donne un
+verdict de fiabilité pour chaque fenêtre.
+
+Une difficulté propre aux vidéos de téléphone est la \textbf{fréquence d'images
+variable} : le téléphone ralentit la capture quand la lumière baisse (par exemple de 30 à
+\SI{24}{images\per\second}), alors que l'en-tête du fichier annonce souvent une valeur fixe.
+Si l'on suppose \SI{30}{images\per\second} pour une vidéo réellement filmée à 24, tous les
+BPM sont faux d'un facteur $30/24 = 1{,}25$. Le notebook compare donc la fréquence
+déclarée à la fréquence mesurée sur les \textbf{horodatages réels} de chaque image
+(\texttt{ffprobe}), puis rééchantillonne le signal RGB sur une grille régulière à
+\SI{30}{\hertz} par interpolation linéaire. Le BPM ne dépend ainsi plus de l'en-tête du
+fichier.
+
+\paragraph{Mesure en direct (section 10 quater).} Deux variantes appliquent la chaîne au
+flux d'une webcam, avec un BPM recalculé chaque seconde :
+\begin{itemize}
+  \item \textbf{dans Colab} : le navigateur capture les images de la webcam
+        (320$\times$240, JPEG) avec leur horodatage et les envoie au notebook ; chaque
+        seconde, Python détecte le visage, calcule le RGB moyen des ROI, rééchantillonne
+        les \SI{10}{} dernières secondes à \SI{30}{\hertz}, applique les trois méthodes et
+        la FFT, puis le classifieur. Le BPM s'affiche sous la vidéo, en vert s'il est jugé
+        fiable et en rouge sinon ;
+  \item \textbf{sur PC} : le script \texttt{demo/demo\_webcam.py} du dépôt du projet fait
+        le même calcul en local, plus fluide car les images ne sont ni compressées ni
+        transmises par Internet. Il affiche le BPM, les deux autres méthodes et la courbe
+        du signal de pouls, et peut enregistrer chaque estimation dans un fichier CSV.
+\end{itemize}
+Dans les deux cas, les horodatages réels sont indispensables, car une webcam ne filme pas
+à fréquence fixe.
+
 \subsection{Environnement logiciel et reproductibilité}
 
 Les expériences ont été menées dans Google Colab (processeur, sans GPU), avec Python,
 NumPy, SciPy, pandas, scikit-learn, Matplotlib, OpenCV et MediaPipe (API Tasks). Tous les
 paramètres sont regroupés dans une cellule de configuration du notebook
 (annexe~\ref{ann:param}), les signaux extraits sont mis en cache, et les tableaux de
-résultats sont exportés au format CSV. L'extraction prend environ 3 à 4 minutes par sujet
-pour les quatre conditions.
+résultats sont exportés au format CSV. L'extraction prend de \SI{3,5}{} à \SI{5}{minutes} par sujet
+pour les quatre conditions (206 à \SI{297}{\second} mesurés).
 
 % ==================================================================
 \section{Résultats et analyse}
@@ -623,29 +671,31 @@ l'ensemble des fenêtres des huit sujets.
   \caption{Performances des trois méthodes en condition originale (8 sujets, fenêtres de
            \SI{10}{\second}).}
   \label{tab:original}
-  \begin{tabular}{@{}lccc@{}}
+  \begin{tabular}{@{}lcccc@{}}
     \toprule
-    \textbf{Méthode} & \textbf{MAE (BPM)} $\downarrow$ & \textbf{$r$ de Pearson} $\uparrow$
-      & \textbf{Fenêtres $<$ 5 BPM} $\uparrow$ \\
+    \textbf{Méthode} & \textbf{MAE (BPM)} $\downarrow$ & \textbf{RMSE (BPM)} $\downarrow$
+      & \textbf{$r$ de Pearson} $\uparrow$ & \textbf{Fenêtres $<$ 5 BPM} $\uparrow$ \\
     \midrule
-    VERT  & 10,16 & 0,04 & -- \\
-    CHROM & 1,80  & 0,95 & -- \\
+    VERT  & 10,16 & 22,65 & 0,04 & \SI{78,9}{\percent} \\
+    CHROM & 1,80  & 3,18  & 0,95 & \SI{94,5}{\percent} \\
     \rowcolor{bleu!8}
-    POS   & \textbf{1,69} & \textbf{0,96} & \textbf{\SI{95}{\percent}} \\
+    POS   & \textbf{1,69} & \textbf{2,90} & \textbf{0,96} & \textbf{\SI{95,0}{\percent}} \\
     \bottomrule
   \end{tabular}
 
   \smallskip
-  {\footnotesize Les valeurs non reportées (--) et la RMSE figurent dans le tableau
-  \texttt{tab\_methodes} du notebook (section 9).}
+  {\footnotesize 199 fenêtres de \SI{10}{\second} par méthode (8 sujets).}
 \end{table}
 
 \paragraph{Analyse.} Les deux méthodes de chrominance sont nettement plus précises que le
 canal vert : POS et CHROM ont une erreur moyenne inférieure à \SI{2}{BPM} et suivent
 fidèlement les variations du pouls ($r \geq 0{,}95$). POS est légèrement meilleure que
 CHROM, et \SI{95}{\percent} de ses fenêtres ont une erreur inférieure à \SI{5}{BPM}. Le
-canal vert, en revanche, a une MAE de \SI{10,16}{BPM} et une corrélation quasi nulle
-($r = 0{,}04$) : ses estimations ne suivent pas le pouls réel. Cela s'explique par le modèle
+canal vert, en revanche, a une MAE de \SI{10,16}{BPM}, une RMSE de \SI{22,65}{BPM} et une
+corrélation quasi nulle ($r = 0{,}04$). Pourtant, \SI{78,9}{\percent} de ses fenêtres ont
+une erreur inférieure à \SI{5}{BPM} : le canal vert est souvent juste, mais il commet
+parfois des erreurs grossières (pic du spectre sur une autre fréquence), qui suffisent à
+faire chuter la corrélation et à gonfler la RMSE. Cela s'explique par le modèle
 de l'équation~\eqref{eq:modele_norm} : même sans dégradation ajoutée, les vidéos UBFC
 contiennent de petites variations d'éclairage naturel et de légers mouvements de la tête
 (les sujets jouent à un jeu sur écran). Ces variations, de même ordre de grandeur que le
@@ -662,33 +712,85 @@ grande partie. L'hypothèse \textbf{H1} est donc confirmée.
 \end{figure}
 
 La figure~\ref{fig:eval_orig} illustre ce constat : les points de POS et de CHROM sont
-regroupés autour de la diagonale, tandis que ceux du canal vert sont dispersés, avec de
-nombreuses fenêtres où le pic du spectre tombe sur une fréquence parasite. Le graphe de
-Bland-Altman de POS permet de vérifier l'absence de biais systématique important et la
-largeur des limites d'accord.
+regroupés autour de la diagonale sur toute la plage de 80 à \SI{127}{BPM} (les sujets d'UBFC
+ont un pouls élevé, car ils jouent à un jeu de calcul mental). Pour le canal vert, la
+plupart des points sont aussi sur la diagonale, mais un groupe de fenêtres est estimé
+entre 50 et \SI{75}{BPM} alors que la référence est de 95 à \SI{127}{BPM}, et quelques
+fenêtres vers \SI{180}{BPM} : le pic du spectre tombe alors sur une fréquence parasite. Le
+graphe de Bland-Altman de POS montre un biais très faible (\SI{-0,6}{BPM}) et des limites
+d'accord à \SI{95}{\percent} d'environ \SI{-6,2}{} à \SI{+4,8}{BPM}, avec seulement
+quelques fenêtres isolées au-delà.
 
-\subsection{Robustesse aux dégradations}
-
-Le tableau~\ref{tab:conditions} et la figure~\ref{fig:mae_cond} présentent la MAE de chaque
-méthode dans les quatre conditions.
+\paragraph{Résultats par sujet.} Le tableau~\ref{tab:sujets} détaille la MAE par sujet.
+CHROM et POS sont réguliers (de \SI{0,85}{} à \SI{3,93}{BPM}), le sujet 4 étant le plus
+difficile pour les deux. Les échecs du canal vert sont concentrés sur trois sujets : 11
+(\SI{44,45}{BPM}), 5 (\SI{19,83}{BPM}) et 10 (\SI{14,30}{BPM}), alors qu'il est aussi bon
+que les autres méthodes sur les sujets 1, 3, 8 et 9. Sa faiblesse est donc liée à
+certaines conditions d'enregistrement (variations d'éclairage, mouvements), auxquelles
+les méthodes de chrominance résistent.
 
 \begin{table}[H]
   \centering
-  \caption{MAE (BPM) selon la condition et la méthode (8 sujets). Meilleure valeur de
-           chaque condition en gras.}
-  \label{tab:conditions}
-  \begin{tabular}{@{}lccc@{}}
+  \caption{MAE (BPM) par sujet en condition originale.}
+  \label{tab:sujets}
+  \small
+  \begin{tabular}{@{}lccccccccc@{}}
     \toprule
-    \textbf{Condition} & \textbf{VERT} & \textbf{CHROM} & \textbf{POS} \\
+    \textbf{Méthode} & \textbf{S1} & \textbf{S3} & \textbf{S4} & \textbf{S5} & \textbf{S8}
+      & \textbf{S9} & \textbf{S10} & \textbf{S11} & \textbf{Moyenne} \\
     \midrule
-    Original             & 10,16 & 1,80 & \textbf{1,69} \\
-    Faible lumière       & 11,7  & 9,8  & \textbf{7,37} \\
-    Variation de lumière & 50,6  & 38,3 & \textbf{1,68} \\
-    Mouvement            & 29,9  & \textbf{1,76} & 1,78 \\
-    \midrule
-    Moyenne des conditions & 25,6 & 12,9 & \textbf{3,13} \\
+    VERT  & 1,65 & 2,45 & 3,97 & 19,83 & 1,03 & 2,06 & 14,30 & 44,45 & 11,22 \\
+    CHROM & 1,54 & 2,71 & 3,93 & 1,20  & 0,99 & 2,04 & 1,06  & 1,46  & 1,87 \\
+    POS   & 1,60 & 2,49 & 3,67 & 1,22  & 0,85 & 1,89 & 1,01  & 1,44  & 1,77 \\
     \bottomrule
   \end{tabular}
+
+  \smallskip
+  {\footnotesize La moyenne par sujet diffère légèrement de la MAE sur toutes les fenêtres
+  (tableau~\ref{tab:original}), car les sujets n'ont pas tous le même nombre de fenêtres.}
+\end{table}
+
+\subsection{Robustesse aux dégradations}
+
+Le tableau~\ref{tab:conditions} et la figure~\ref{fig:mae_cond} présentent les
+performances de chaque méthode dans les quatre conditions.
+
+\begin{table}[H]
+  \centering
+  \caption{Performances selon la condition et la méthode (8 sujets, 199 fenêtres par
+           ligne). Meilleure MAE de chaque condition en gras.}
+  \label{tab:conditions}
+  \small
+  \begin{tabular}{@{}llcccc@{}}
+    \toprule
+    \textbf{Condition} & \textbf{Méthode} & \textbf{MAE} & \textbf{RMSE} & \textbf{$r$}
+      & \textbf{$<$ 5 BPM} \\
+    \midrule
+    \multirow{3}{*}{Original}
+      & VERT  & 10,16 & 22,65 & 0,04  & \SI{78,9}{\percent} \\
+      & CHROM & 1,80  & 3,18  & 0,95  & \SI{94,5}{\percent} \\
+      & POS   & \textbf{1,69} & 2,90 & 0,96 & \SI{95,0}{\percent} \\
+    \midrule
+    \multirow{3}{*}{Faible lumière}
+      & VERT  & 11,70 & 23,03 & 0,15  & \SI{72,9}{\percent} \\
+      & CHROM & 9,82  & 20,54 & 0,35  & \SI{72,4}{\percent} \\
+      & POS   & \textbf{7,37} & 17,99 & 0,37 & \SI{80,9}{\percent} \\
+    \midrule
+    \multirow{3}{*}{Variation de lumière}
+      & VERT  & 50,63 & 56,15 & $-0{,}09$ & \SI{3,5}{\percent} \\
+      & CHROM & 38,31 & 48,81 & $-0{,}26$ & \SI{37,2}{\percent} \\
+      & POS   & \textbf{1,68} & 2,78 & 0,96 & \SI{96,0}{\percent} \\
+    \midrule
+    \multirow{3}{*}{Mouvement}
+      & VERT  & 29,89 & 39,43 & 0,06  & \SI{31,7}{\percent} \\
+      & CHROM & \textbf{1,76} & 3,08 & 0,95 & \SI{94,0}{\percent} \\
+      & POS   & 1,78  & 3,14  & 0,95  & \SI{94,5}{\percent} \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  {\footnotesize MAE et RMSE en BPM. Moyenne des MAE sur les quatre conditions :
+  VERT 25,6 ; CHROM 12,9 ; POS 3,13.}
 \end{table}
 
 \begin{figure}[H]
@@ -746,7 +848,11 @@ faible que celle de CHROM (\SI{12,9}{BPM}) et huit fois plus faible que celle du
 \end{figure}
 
 La figure~\ref{fig:robustesse_nb} met en regard l'erreur et le SNR moyen : les conditions et
-les méthodes dont la MAE est élevée sont aussi celles dont le SNR est faible, ce qui motive
+les méthodes dont la MAE est élevée sont aussi celles dont le SNR est faible. En condition
+originale, le SNR moyen de POS (environ \SI{4}{dB}) dépasse celui de CHROM (environ
+\SI{2,8}{dB}) et du canal vert (proche de \SI{0}{dB}) ; en faible lumière, il devient
+négatif pour les trois méthodes ; sous variation de lumière, seul POS garde un SNR positif.
+Ce lien motive
 l'utilisation du SNR, et plus généralement d'indicateurs de qualité, pour estimer la
 fiabilité d'une mesure.
 
@@ -761,20 +867,23 @@ les trois modèles en validation par sujet laissé de côté.
   \caption{Performances des classifieurs de fiabilité (validation \emph{leave-one-subject-out},
            8 sujets).}
   \label{tab:clf}
-  \begin{tabular}{@{}lcc@{}}
+  \small
+  \begin{tabular}{@{}lcccccc@{}}
     \toprule
-    \textbf{Modèle} & \textbf{AUC} & \textbf{Exactitude équilibrée} \\
+    \textbf{Modèle} & \textbf{Exact.} & \textbf{Exact. équil.} & \textbf{Précision}
+      & \textbf{Rappel} & \textbf{F1} & \textbf{AUC} \\
     \midrule
-    SNR seul (régression logistique) & 0,86 & -- \\
-    Régression logistique (tous indicateurs) & 0,96 & -- \\
+    SNR seul (logistique) & 0,765 & 0,776 & 0,903 & 0,749 & 0,819 & 0,858 \\
+    Régression logistique & 0,883 & 0,883 & \textbf{0,948} & 0,884 & 0,915 & 0,955 \\
     \rowcolor{bleu!8}
-    Forêt aléatoire (tous indicateurs) & \textbf{0,96} & \textbf{0,88} \\
+    Forêt aléatoire & \textbf{0,907} & \textbf{0,884} & 0,931 & \textbf{0,939} & \textbf{0,935}
+      & \textbf{0,962} \\
     \bottomrule
   \end{tabular}
 
   \smallskip
-  {\footnotesize Exactitude, précision, rappel et F1 de chaque modèle : tableau
-  \texttt{tab\_clf} du notebook (section 10 bis).}
+  {\footnotesize \num{2388} fenêtres (3 méthodes $\times$ 4 conditions $\times$ 199).
+  Précision, rappel et F1 sont calculés pour la classe « fiable ».}
 \end{table}
 
 \paragraph{Analyse.} Le SNR seul est déjà un bon indicateur (AUC 0,86), mais la
@@ -783,8 +892,20 @@ logistique et la forêt aléatoire font jeu égal, ce qui suggère que la relati
 indicateurs et la fiabilité est en grande partie monotone et simple. L'indicateur le plus
 important pour la forêt aléatoire est l'\textbf{accord entre les méthodes}, devant la
 netteté du pic et le SNR : lorsque les trois méthodes, qui réagissent différemment aux
-perturbations, donnent le même BPM, cette valeur est très probablement correcte.
-L'hypothèse \textbf{H3} est confirmée.
+perturbations, donnent le même BPM, cette valeur est très probablement correcte
+(figure~\ref{fig:importance}). La présence d'un visage (\texttt{pct\_manquant}) n'a aucune
+importance, car le visage a été détecté sur toutes les images. Sur les \num{2388} fenêtres,
+la forêt aléatoire se trompe sur 222 : 118 fenêtres non fiables sont acceptées à tort, et
+104 fenêtres fiables sont rejetées (figure~\ref{fig:roc}). L'hypothèse \textbf{H3} est
+confirmée.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\linewidth]{figures/importance_indicateurs.png}
+  \caption{Importance des indicateurs dans la forêt aléatoire (réduction moyenne de
+           l'impureté).}
+  \label{fig:importance}
+\end{figure}
 
 \begin{figure}[H]
   \centering
@@ -828,6 +949,132 @@ de celle des fenêtres réellement fiables (\SI{70,9}{\percent}). Même pour le 
 faible lumière, l'une des pires configurations, la MAE des fenêtres conservées tombe de
 \SI{11,7}{} à \SI{2,2}{BPM}. Le système peut donc signaler lui-même ses mesures douteuses
 au lieu d'afficher un BPM faux, ce qui est essentiel pour un usage réel.
+
+Le tableau~\ref{tab:filtrage} détaille cet effet par condition. Le classifieur garde
+presque toutes les fenêtres de CHROM et POS quand elles sont bonnes (plus de
+\SI{94}{\percent} en condition originale, en mouvement, et pour POS sous variation de
+lumière), et rejette massivement celles qui sont mauvaises : sous variation de lumière, il
+ne garde que \SI{2}{\percent} des fenêtres du canal vert et \SI{37}{\percent} de celles de
+CHROM, dont la MAE tombe alors de \SI{38,3}{} à \SI{3,7}{BPM}. Le seul cas où le filtrage
+n'aide pas est le canal vert sous variation de lumière : les quelques fenêtres gardées
+restent fausses (MAE \SI{50,0}{BPM}), mais elles ne représentent que \SI{2}{\percent} de ses
+fenêtres.
+
+\begin{table}[H]
+  \centering
+  \caption{MAE (BPM) avant et après filtrage par la forêt aléatoire, et proportion de
+           fenêtres conservées.}
+  \label{tab:filtrage}
+  \small
+  \begin{tabular}{@{}llccc@{}}
+    \toprule
+    \textbf{Condition} & \textbf{Méthode} & \textbf{MAE toutes} & \textbf{MAE gardées}
+      & \textbf{Fenêtres gardées} \\
+    \midrule
+    \multirow{3}{*}{Original}
+      & VERT & 10,16 & 1,72 & \SI{80,4}{\percent} \\
+      & CHROM & 1,80 & 1,75 & \SI{99,0}{\percent} \\
+      & POS & 1,69 & 1,57 & \SI{97,5}{\percent} \\
+    \midrule
+    \multirow{3}{*}{Faible lumière}
+      & VERT & 11,70 & 2,23 & \SI{67,3}{\percent} \\
+      & CHROM & 9,82 & 5,47 & \SI{72,4}{\percent} \\
+      & POS & 7,37 & 4,80 & \SI{78,9}{\percent} \\
+    \midrule
+    \multirow{3}{*}{Variation de lumière}
+      & VERT & 50,63 & 50,03 & \SI{2,0}{\percent} \\
+      & CHROM & 38,31 & 3,71 & \SI{37,2}{\percent} \\
+      & POS & 1,68 & 1,57 & \SI{94,5}{\percent} \\
+    \midrule
+    \multirow{3}{*}{Mouvement}
+      & VERT & 29,89 & 1,89 & \SI{32,2}{\percent} \\
+      & CHROM & 1,76 & 1,75 & \SI{98,5}{\percent} \\
+      & POS & 1,78 & 1,78 & \SI{98,5}{\percent} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Test sur une vidéo personnelle}
+\label{sec:res_perso}
+
+La figure~\ref{fig:perso} montre le BPM estimé sur chaque fenêtre de \SI{10}{\second} de la
+vidéo personnelle, et le tableau~\ref{tab:perso} résume les résultats par méthode. La
+référence de l'oxymètre est de \SI{76}{BPM}.
+
+\begin{figure}[H]
+  \centering
+  \figextern{video_perso_bpm.png}{\linewidth}{BPM par fenêtre sur la vidéo personnelle
+    (section 10 ter)}
+  \caption{Vidéo personnelle : BPM estimé par fenêtre de \SI{10}{\second}. Points pleins :
+           fenêtres jugées fiables par le classifieur ; points vides : non fiables ;
+           tirets : référence de l'oxymètre (\SI{76}{BPM}).}
+  \label{fig:perso}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Vidéo personnelle : résumé par méthode (11 fenêtres par méthode, référence
+           \SI{76}{BPM}).}
+  \label{tab:perso}
+  \small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Méthode} & \textbf{BPM médian} & \textbf{Fenêtres fiables}
+      & \textbf{BPM médian (fiables)} & \textbf{Écart à la référence} \\
+    \midrule
+    VERT  & 61,6 & \SI{63,6}{\percent} & 61,6 & $-14{,}4$ \\
+    CHROM & 65,0 & \SI{63,6}{\percent} & 62,3 & $-13{,}7$ \\
+    POS   & 59,1 & \SI{72,7}{\percent} & 58,2 & $-17{,}8$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Analyse.} Trois constats se dégagent :
+\begin{enumerate}
+  \item \textbf{Les méthodes s'accordent entre elles.} Entre 9 et \SI{21}{\second}, les
+        trois méthodes donnent des valeurs très proches (moins de \SI{3}{BPM} d'écart pour
+        la plupart des fenêtres), qui descendent progressivement de 68 à
+        \SI{57}{BPM}. Le signal extrait est donc cohérent : un pic net existe dans le
+        spectre, au même endroit pour les trois méthodes.
+  \item \textbf{Mais elles sous-estiment toutes la référence}, de 14 à \SI{18}{BPM}.
+        Comme les trois méthodes se trompent ensemble, l'erreur ne vient pas d'une
+        méthode particulière, mais de ce qui est commun aux trois : la vidéo, le signal RGB
+        ou la référence. Les causes possibles sont discutées en
+        section~\ref{sec:disc_perso}.
+  \item \textbf{Le classifieur est trop confiant.} Il juge fiables
+        \SI{73}{\percent} des fenêtres de POS, alors que l'erreur de POS dépasse
+        \SI{10}{BPM} sur toutes les fenêtres. Au début de la vidéo (5 et \SI{7}{\second}),
+        les méthodes sont en désaccord, et VERT et CHROM sont correctement jugés non
+        fiables ; mais dès que les méthodes s'accordent, le classifieur les déclare
+        fiables, même loin de la référence.
+\end{enumerate}
+Ce test hors du jeu de données ne permet donc pas de conclure à une mesure correcte du
+pouls sur cette vidéo, mais il est très instructif sur les limites du système.
+
+\subsection{Mesure en direct par webcam}
+
+La partie Python de la mesure en direct (section 10 quater) a été validée avec une webcam
+simulée : une vidéo de test dont le pouls vaut \SI{76}{BPM}, rejouée image par image comme
+le ferait une caméra. Les trois méthodes retrouvent \SI{76}{BPM}, avec un débit de
+24~images reçues par seconde, suffisant pour la mesure (au-dessous d'environ
+\SI{10}{images\per\second}, l'estimation devient peu fiable). Ce test vérifie le bon
+enchaînement de la chaîne en temps réel (réception des images, horodatage,
+rééchantillonnage, mise à jour chaque seconde), mais pas la qualité du signal capté par
+une vraie caméra.
+
+\begin{figure}[H]
+  \centering
+  \figextern{webcam_direct.png}{0.75\linewidth}{Capture de la mesure en direct
+    (section 10 quater ou demo\_webcam.py)}
+  \caption{Mesure en direct avec une vraie webcam (à compléter après l'essai).}
+  \label{fig:webcam}
+\end{figure}
+
+\noindent\fcolorbox{orange}{orange!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small
+\textbf{À compléter après l'essai avec une vraie webcam :} BPM affiché, pouls de référence
+mesuré au même moment (oxymètre ou montre), images par seconde reçues et proportion de
+mesures affichées en vert. L'option \texttt{--csv} du script \texttt{demo\_webcam.py}
+enregistre chaque estimation pour ce tableau.}}
 
 % ==================================================================
 \section{Discussion}
@@ -885,11 +1132,51 @@ cohérents avec l'état de l'art.
         autre type, restent à vérifier. Par ailleurs, l'indicateur
         \texttt{accord\_methodes} suppose que les trois méthodes sont calculées en
         parallèle, ce qui augmente légèrement le coût de calcul.
-  \item \textbf{Temps de calcul.} L'extraction prend 3 à 4 minutes par sujet sur Colab
+  \item \textbf{Généralisation.} Sur une vidéo de téléphone, les méthodes et le
+        classifieur se trompent ensemble (section~\ref{sec:disc_perso}) ; la mesure en
+        direct n'a été validée qu'avec une webcam simulée.
+  \item \textbf{Temps de calcul.} L'extraction prend 3,5 à 5 minutes par sujet sur Colab
         pour quatre conditions, soit un temps proche du temps réel pour une seule
         condition ; une démonstration en direct demande d'alléger la détection (par
         exemple en ne recalculant pas les points à chaque image).
 \end{itemize}
+
+\subsection{Pourquoi la vidéo personnelle donne-t-elle un pouls trop bas ?}
+\label{sec:disc_perso}
+
+La cause exacte de l'écart de 14 à \SI{18}{BPM} n'est pas établie. Nous examinons les
+hypothèses une par une :
+\begin{itemize}
+  \item \textbf{Fréquence d'images.} Un rapport $76/58 \approx 1{,}3$ correspondrait à une
+        vidéo filmée à environ \SI{23}{images\per\second} mais lue à 30. C'est
+        précisément pour écarter cette cause que le diagnostic de fréquence et le
+        rééchantillonnage sur les horodatages réels ont été ajoutés ; avec cette
+        correction, cette explication devient peu probable.
+  \item \textbf{Référence non simultanée.} L'oxymètre donne une seule valeur
+        (\SI{76}{BPM}). Si elle a été lue avant ou après l'enregistrement, le pouls a pu
+        changer entre-temps : un pouls qui baisse au repos, une fois assis et immobile,
+        est courant. La baisse progressive du BPM estimé au cours de la vidéo (de 68 à
+        \SI{57}{BPM}) va dans ce sens, sans le prouver.
+  \item \textbf{Signal faible ou dominé par un autre phénomène.} Les vidéos de
+        téléphone sont fortement compressées (H.264/H.265, sous-échantillonnage de la
+        chrominance), et la caméra ajuste automatiquement l'exposition et la balance des
+        blancs. Ces traitements peuvent effacer une partie des infimes variations de
+        couleur dues au pouls. Un phénomène régulier (respiration marquée, léger
+        balancement) peut alors dominer le spectre.
+\end{itemize}
+Pour trancher, il faudrait refaire l'expérience en mesurant le pouls à l'oxymètre
+\emph{pendant} tout l'enregistrement (en notant plusieurs valeurs), et comparer avec une
+vidéo de webcam non compressée.
+
+\paragraph{Limite du classifieur mise en évidence.} L'indicateur le plus important du
+classifieur est l'accord entre les méthodes. Sur UBFC, cet indicateur est excellent, car
+les trois méthodes ne se trompent presque jamais de la même façon. Sur la vidéo
+personnelle, elles se trompent \emph{ensemble}, et le classifieur les juge fiables à tort.
+Il a été entraîné sur UBFC (caméra fixe, vidéo non compressée, dégradations simulées) et
+ne généralise pas encore à des vidéos de téléphone : c'est un cas classique de changement
+de domaine. Ajouter des vidéos réelles à l'apprentissage, ainsi que des indicateurs
+indépendants de l'accord entre méthodes (stabilité du pic sur plusieurs fenêtres, rapport
+entre le pic et la fréquence respiratoire), sont des pistes d'amélioration.
 
 \subsection{Difficultés techniques rencontrées}
 
@@ -918,13 +1205,19 @@ grâce à une projection qui élimine par construction les variations d'intensit
 aux trois canaux. La faible lumière reste la principale limite de toutes les méthodes.
 Enfin, un classifieur fondé sur des indicateurs calculés sur la vidéo seule identifie les
 mesures non fiables (AUC 0,96) et divise par plus de cinq l'erreur globale des mesures
-conservées.
+conservées. Appliquée hors du jeu de données, la chaîne fonctionne de bout en bout, y
+compris en direct sur webcam, mais le test sur une vidéo de téléphone montre que la
+précision et la confiance du classifieur obtenues sur UBFC ne se transposent pas
+directement à des vidéos compressées : c'est la principale piste d'amélioration.
 
 \paragraph{Perspectives.}
 \begin{itemize}
-  \item \textbf{Démonstration en direct} : appliquer la chaîne MediaPipe, ROI, POS et FFT
-        au flux d'une webcam, en affichant le BPM et l'indicateur de fiabilité du
-        classifieur enregistré (\texttt{classifieur\_fiabilite.joblib}).
+  \item \textbf{Valider la démonstration en direct} avec une vraie webcam et un oxymètre
+        porté pendant toute la mesure, en enregistrant les estimations (option
+        \texttt{--csv}).
+  \item \textbf{Adapter le classifieur} aux vidéos réelles : l'entraîner aussi sur des
+        vidéos de téléphone et de webcam, et ajouter des indicateurs indépendants de
+        l'accord entre méthodes.
   \item \textbf{Évaluation élargie} : traiter les 42 sujets de DATASET\_2, puis d'autres
         jeux de données (PURE, MMPD) pour tester la généralisation.
   \item \textbf{Conditions réelles} : enregistrer quelques vidéos en vraie faible
@@ -1009,7 +1302,7 @@ Google, \enquote{MediaPipe Face Landmarker},
 
 \section{Organisation du notebook}
 
-Le notebook \texttt{rPPG\_UBFC\_JAI\_Chaimae.ipynb} suit la structure du rapport :
+Le notebook \texttt{rPPG\_UBFC.ipynb} suit la structure du rapport :
 \begin{enumerate}[label=\arabic*.]
   \item Introduction et objectifs ;
   \item Installation et imports (version unique d'OpenCV, redémarrage automatique) ;
@@ -1020,7 +1313,8 @@ Le notebook \texttt{rPPG\_UBFC\_JAI\_Chaimae.ipynb} suit la structure du rapport
   \item Extraction du signal RGB moyen (avec cache) ;
   \item Méthodes rPPG et estimation du BPM ;
   \item Évaluation face à la vérité terrain ;
-  \item Robustesse aux dégradations ; 10 bis. Classifieur de fiabilité ;
+  \item Robustesse aux dégradations ; 10 bis. Classifieur de fiabilité ; 10 ter. Test sur
+        une vidéo personnelle ; 10 quater. Mesure en direct avec la webcam ;
   \item[11.] Discussion et conclusion.
 \end{enumerate}
 

@@ -16,6 +16,10 @@
   }%
 }
 
+% Apparition progressive (Beamer) : la présentation définit la clé « vis » ;
+% dans le rapport, elle ne fait rien.
+\pgfkeysifdefined{/tikz/vis/.@cmd}{}{\tikzset{vis/.style={}}}
+
 % Schéma de la chaîne de traitement (utilisé dans les deux documents)
 \newcommand{\schemachaine}{%
 \begin{tikzpicture}[
@@ -25,25 +29,25 @@
   donnee/.style={draw=gris, thick, rounded corners=3pt, fill=gris!10,
                  align=center, minimum height=12mm, text width=20mm, font=\footnotesize},
   fleche/.style={-{Stealth[length=2.2mm]}, thick, bleu!70!black}]
-  \node[donnee] (video) {Vidéo\\ 30 i/s\\ 640$\times$480};
-  \node[etape, right=of video] (degr) {Dégradation\\ simulée\\ (option)};
-  \node[etape, right=of degr] (visage) {Visage\\ 478 points\\ MediaPipe};
-  \node[etape, right=of visage] (roi) {ROI front\\ + 2 joues\\ moyenne RGB};
-  \node[etape, below=9mm of roi] (filtre) {Normalisation\\ + passe-bande\\ 0,7--4 Hz};
-  \node[etape, left=of filtre] (meth) {Signal rPPG\\ VERT / CHROM\\ / POS};
-  \node[etape, left=of meth] (fft) {FFT (Hann)\\ fenêtre 10 s\\ BPM + SNR};
-  \node[etape, left=of fft, fill=orange!12, draw=orange!80!black] (clf) {Classifieur\\ de fiabilité};
-  \node[donnee, below=6mm of fft, xshift=6mm] (ref) {Oxymètre\\ (vérité\\ terrain)};
-  \node[etape, left=of ref, fill=vert!12, draw=vert!70!black] (eval) {MAE, RMSE,\\ r, \% $<$ 5 BPM};
-  \draw[fleche] (video) -- (degr);
-  \draw[fleche] (degr) -- (visage);
-  \draw[fleche] (visage) -- (roi);
-  \draw[fleche] (roi) -- (filtre);
-  \draw[fleche] (filtre) -- (meth);
-  \draw[fleche] (meth) -- (fft);
-  \draw[fleche] (fft) -- (clf);
-  \draw[fleche] (fft.south west) ++(3mm,0) |- (eval.east);
-  \draw[fleche] (ref) -- (eval);
+  \node[donnee, vis=<1->] (video) {Vidéo\\ 30 i/s\\ 640$\times$480};
+  \node[etape, right=of video, vis=<1->] (degr) {Dégradation\\ simulée\\ (option)};
+  \node[etape, right=of degr, vis=<2->] (visage) {Visage\\ 478 points\\ MediaPipe};
+  \node[etape, right=of visage, vis=<2->] (roi) {ROI front\\ + 2 joues\\ moyenne RGB};
+  \node[etape, below=9mm of roi, vis=<3->] (filtre) {Normalisation\\ + passe-bande\\ 0,7--4 Hz};
+  \node[etape, left=of filtre, vis=<3->] (meth) {Signal rPPG\\ VERT / CHROM\\ / POS};
+  \node[etape, left=of meth, vis=<4->] (fft) {FFT (Hann)\\ fenêtre 10 s\\ BPM + SNR};
+  \node[etape, left=of fft, fill=orange!12, draw=orange!80!black, vis=<6->] (clf) {Classifieur\\ de fiabilité};
+  \node[donnee, below=6mm of fft, xshift=6mm, vis=<5->] (ref) {Oxymètre\\ (vérité\\ terrain)};
+  \node[etape, left=of ref, fill=vert!12, draw=vert!70!black, vis=<5->] (eval) {MAE, RMSE,\\ r, \% $<$ 5 BPM};
+  \draw[fleche, vis=<1->] (video) -- (degr);
+  \draw[fleche, vis=<2->] (degr) -- (visage);
+  \draw[fleche, vis=<2->] (visage) -- (roi);
+  \draw[fleche, vis=<3->] (roi) -- (filtre);
+  \draw[fleche, vis=<3->] (filtre) -- (meth);
+  \draw[fleche, vis=<4->] (meth) -- (fft);
+  \draw[fleche, vis=<6->] (fft) -- (clf);
+  \draw[fleche, vis=<5->] (fft.south west) ++(3mm,0) |- (eval.east);
+  \draw[fleche, vis=<5->] (ref) -- (eval);
 \end{tikzpicture}}
 
 % Histogramme groupé de la MAE par condition (résultats du run Colab, 8 sujets)
