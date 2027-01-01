@@ -28,7 +28,9 @@ vidéo ──► visage (MediaPipe Face Landmarker / Haar) ──► ROI front +
 │   ├── video.py                      # visage, ROI, dégradations simulées, extraction RGB (CLI)
 │   └── methodes.py                   # filtre, VERT / CHROM / POS, BPM par FFT, SNR
 ├── demo/
+│   ├── interface.py                  # interface graphique : vidéo importée ou caméra
 │   └── demo_webcam.py                # démo en direct : BPM depuis la webcam + verdict du classifieur
+├── Lancer_interface.bat              # ouvre l'interface par double-clic (Windows)
 ├── tests/                            # tests sur signal synthétique (pytest)
 ├── data/                             # dataset UBFC (non versionné, voir data/README.md)
 ├── resultats/                        # CSV et figures générés (seules les figures retenues sont versionnées)
@@ -59,6 +61,18 @@ python -m rppg.video extraire data/DATASET_2/subject1/vid.avi subject1.npz \
 
 > ⚠️ OpenCV 5.x plante sur les `vid.avi` brutes d'UBFC : garder **une seule** version,
 > `opencv-contrib-python` 4.12.
+
+## Interface graphique
+
+Double-cliquer sur `Lancer_interface.bat` (Windows) ou lancer `python demo/interface.py`, puis :
+
+- **Importer une vidéo** : choisir une vidéo du visage (10 s minimum, 30 s conseillées). Le résultat final
+  est le BPM médian des fenêtres de 10 s jugées fiables, calculé comme dans la section 10 ter du notebook.
+- **Lancer la caméra** : le BPM s'affiche après 10 s puis se met à jour chaque seconde.
+
+Le choix VERT / CHROM / POS se change à tout moment, même après l'analyse. Pour utiliser la forêt aléatoire,
+placer `classifieur_fiabilite.joblib` dans `resultats/` (étape 1 ci-dessous) ; sinon une règle simple
+la remplace. Le mode utilisé est écrit en bas à droite.
 
 ## Démo en direct (webcam)
 

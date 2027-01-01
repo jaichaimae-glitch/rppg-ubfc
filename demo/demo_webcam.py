@@ -28,13 +28,17 @@ URL_MODELE = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/"
 FS = 30.0                    # fréquence de la grille régulière (Hz)
 METHODES = list(METHODE_FN)  # VERT, CHROM, POS
 INDICATEURS = ["snr_db", "ratio_pics", "accord_methodes", "delta_bpm", "lum_moy", "var_lum", "pct_manquant"]
+# Règle simple, utilisée sans classifieur. Seuil de SNR choisi sur les 2 388 fenêtres d'UBFC :
+# 97,5 % des fenêtres acceptées sont justes à 5 BPM près et 71,9 % des fenêtres justes sont acceptées.
+SNR_MIN, ECART_MAX = -1.0, 5.0
 COULEURS_ROI = {"front": (0, 200, 255), "joue_g": (0, 255, 0), "joue_d": (255, 120, 0)}
 
 
 def charger_classifieur(chemin):
     # Modèle sauvé par la section 10 bis du notebook : {"modele", "colonnes", "seuil_bpm"}
     if not chemin or not os.path.exists(chemin):
-        print(f"Classifieur introuvable ({chemin}) : règle simple à la place (SNR > 0 dB et méthodes d'accord).")
+        print(f"Classifieur introuvable ({chemin}) : règle simple à la place "
+              f"(SNR > {SNR_MIN:g} dB et moins de {ECART_MAX:.0f} BPM d'écart à la médiane).")
         return None
     import joblib
     clf = joblib.load(chemin)
@@ -84,7 +88,8 @@ def estimer(temps, valeurs, fenetre, precedent):
 def juger(lignes, clf):
     # Probabilité « fiable » pour chaque méthode (mêmes colonnes que lors de l'entraînement)
     if clf is None:
-        return [1.0 if (d["snr_db"] > 0 and d["accord_methodes"] < 5) else 0.0 for d in lignes]
+        return [1.0 if (d["snr_db"] > SNR_MIN and d["accord_methodes"] < ECART_MAX) else 0.0
+                for d in lignes]
     import pandas as pd
     X = pd.DataFrame([{k: d[k] for k in INDICATEURS} for d in lignes])
     X["ratio_pics"] = np.log10(X["ratio_pics"])

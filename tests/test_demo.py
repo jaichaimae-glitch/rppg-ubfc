@@ -36,3 +36,13 @@ def test_visage_perdu():
     t, rgb = _signal_irregulier()
     rgb[: int(0.9 * len(rgb))] = np.nan
     assert demo.estimer(list(t), list(rgb), 10.0, {}) is None
+
+
+def test_regle_simple_reste_prudente():
+    # Du bruit pur (aucun pouls) ne doit presque jamais être jugé fiable
+    fiables = []
+    for graine in range(40):
+        t, rgb = _signal_irregulier(graine=graine)
+        rgb = 120 + np.random.default_rng(graine).normal(0, 0.3, rgb.shape)
+        fiables += demo.juger(demo.estimer(list(t), list(rgb), 10.0, {}), None)
+    assert np.mean(fiables) < 0.1
